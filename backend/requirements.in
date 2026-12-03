@@ -2,3 +2,8 @@ fastapi
 uvicorn
 psycopg[binary]
 python-dotenv
+SQLAlchemy>=2.0,<3
+alembic>=1.13,<2
+pwdlib[argon2]
+email-validator
+PyJWT>=2.10,<3
