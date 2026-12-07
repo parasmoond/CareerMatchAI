@@ -1,20 +1,28 @@
 # CareerMatchAI project progress
 
-- Current phase: Project foundation
-- Current step: Windows environment, repository, and database setup
-- Completed features: None verified yet
-- Design decisions: Modular FastAPI backend, React with TypeScript, PostgreSQL with pgvector
-- Database setup: pgvector bootstrap SQL; no application migrations yet
-- API endpoints: None yet
-- Verification: Pending Docker health check, extension query, and cosine ordering test
-- Known setup issue: Docker Linux engine was unreachable during the initial check
-- Next step: First FastAPI endpoint and a separate database readiness check
+## December 3, 2026
 
-## December 2, 2026 — Backend health checks passed
+The local backend supports registration, login, signed-in account lookup, and saving and loading a candidate profile. PostgreSQL stores one profile per account. Login issues a bearer token with a 15-minute lifetime.
 
-- PostgreSQL is running in Docker with pgvector 0.8.7.
-- GET /health/live returned "alive" from the local FastAPI server.
-- GET /health/ready returned "ready" after Python connected to PostgreSQL
-  and verified that the cosine distance between identical vectors was zero.
-- Opened /docs and confirmed both endpoints appear in Swagger UI.
-- Next step: Set up SQLAlchemy and Alembic for versioned database changes.
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | /health/live | Check API liveness |
+| GET | /health/ready | Verify database connectivity and a pgvector operation |
+| POST | /auth/register | Create an account with a hashed password |
+| POST | /auth/login | Verify credentials and issue an access token |
+| GET | /auth/me | Return the signed-in account |
+| PUT | /profile/me | Create or replace the signed-in user's profile |
+| GET | /profile/me | Read the signed-in user's profile |
+
+### Database migrations
+
+- fd90dd579531 creates the users table with a unique email constraint.
+- c8f2a79a1551 adds candidate_profiles, keyed by the owning user ID.
+
+### Verification
+
+Manual checks confirmed by the developer include Docker database health, pgvector 0.8.7 and cosine ordering, both API health endpoints, registration and duplicate rejection, login, and profile saving and loading in Swagger. Verified in Swagger that GET /profile/me returns the signed-in user’s profile and that saving Account B’s profile preserves Account A’s details.
+
+### Next step
+
+Confirm account isolation, then implement authenticated PDF resume upload and text extraction.

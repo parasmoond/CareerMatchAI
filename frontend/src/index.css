@@ -1,0 +1,17 @@
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #f4f6f2;
+  color: #172b26;
+  font-family: "Segoe UI", sans-serif;
+}
+
+button, input, textarea { font: inherit; }
+button { cursor: pointer; }
+button:disabled { opacity: .55; cursor: default; }
+
+:focus-visible {
+  outline: 3px solid #327d70;
+  outline-offset: 3px;
+}

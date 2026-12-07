@@ -9,6 +9,7 @@ from sqlalchemy import select
 from backend.auth import RegisteredUser, get_current_user
 from backend.database import engine
 from backend.models import CandidateProfile
+from backend.eligibility import Preferences
 
 router = APIRouter(prefix="/profile", tags=["Candidate Profile"])
 
@@ -29,7 +30,7 @@ class ProfileInput(BaseModel):
 class SavedProfile(ProfileInput):
     user_id: int
 
-
+#put /profile/me 
 @router.put("/me", response_model=SavedProfile)
 def save_my_profile(
     profile: ProfileInput,
@@ -63,7 +64,7 @@ def save_my_profile(
 
     return SavedProfile(**saved)
 
-
+# get /profile/me
 @router.get("/me", response_model=SavedProfile)
 def get_my_profile(
     current_user: RegisteredUser = Depends(get_current_user),
@@ -88,3 +89,22 @@ def get_my_profile(
         raise HTTPException(status_code=404, detail="You haven't saved a profile yet.")
 
     return SavedProfile(**profile)
+
+
+@router.get("/matching", response_model=Preferences)
+def get_matching(current_user: RegisteredUser = Depends(get_current_user)):
+    with engine.connect() as connection:
+        row = connection.execute(select(CandidateProfile.matching_preferences, CandidateProfile.target_role)
+                                 .where(CandidateProfile.user_id == current_user.id)).one_or_none()
+    if row and row.matching_preferences:
+        return Preferences.model_validate(row.matching_preferences)
+    return Preferences(roles=[row.target_role] if row and row.target_role else [])
+
+
+@router.put("/matching", response_model=Preferences)
+def save_matching(prefs: Preferences, current_user: RegisteredUser = Depends(get_current_user)):
+    statement = insert(CandidateProfile).values(user_id=current_user.id, matching_preferences=prefs.model_dump())
+    with engine.begin() as connection:
+        connection.execute(statement.on_conflict_do_update(index_elements=[CandidateProfile.user_id],
+                           set_={"matching_preferences": statement.excluded.matching_preferences}))
+    return prefs

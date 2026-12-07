@@ -1,0 +1,145 @@
+main { max-width: 780px; margin: auto; padding: 24px 20px 64px; }
+header { display: flex; align-items: center; justify-content: space-between; min-height: 52px; border-bottom: 1px solid #cbd6ce; }
+header strong { font-size: 1.25rem; }
+h1 { font-size: clamp(2rem, 6vw, 3.4rem); letter-spacing: -.045em; margin: 36px 0 12px; }
+h2, legend { font-size: 1.3rem; font-weight: 650; margin: 0; }
+p[role="status"]:empty { display: none; }
+.card { display: grid; gap: 16px; background: white; padding: clamp(18px, 4vw, 32px); margin: 20px 0; border: 1px solid #d1dbd3; border-radius: 14px; }
+.login { max-width: 450px; }
+fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
+fieldset > * { margin-bottom: 16px; }
+label { display: grid; gap: 6px; font-weight: 600; }
+input, textarea { width: 100%; min-width: 0; padding: 10px; border: 1px solid #9caea3; border-radius: 6px; background: white; color: inherit; }
+textarea { resize: vertical; }
+small { display: block; color: #475a51; }
+button { justify-self: start; border: 0; border-radius: 6px; padding: 10px 18px; background: #175e4e; color: white; font-weight: 600; }
+.secondary { background: transparent; color: #175e4e; }
+
+.job-match {
+  border-top: 1px solid #d1dbd3;
+  padding-top: 1.25rem;
+}
+
+.job-match-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.job-match-heading h3 { margin: 0; }
+.job-match-heading strong { color: #175e4e; }
+.job-match-skills { display: grid; gap: 0.25rem; }
+.job-match-skills dt { font-weight: 600; }
+.job-match-skills dd { margin: 0 0 0.6rem; }
+/* Workspace palette and controls */
+:root { --ink: #152a38; --pine: #145b51; --line: #cdd9d7; }
+body {
+  color: var(--ink);
+  background: radial-gradient(ellipse at 0 0, #d7e7e2, transparent 46rem), #f4f4ed;
+  font-family: "DM Sans", "Segoe UI", sans-serif;
+}
+main { max-width: 1120px; padding: 0 clamp(16px, 4vw, 52px) 64px; }
+header { min-height: 78px; border: 0; }
+.brand { display: inline-flex; align-items: center; gap: 10px; letter-spacing: -.045em; }
+.brand i { width: 29px; height: 29px; border-radius: 9px; background:
+  linear-gradient(135deg, transparent 38%, #bcebc9 39% 49%, transparent 50% 56%, #fff 57% 66%, transparent 67%), #174f49; }
+.masthead {
+  position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: end;
+  min-height: clamp(145px, 18vw, 210px); padding: clamp(24px, 4vw, 50px);
+  border-radius: 20px; color: #fff; background: linear-gradient(110deg,#102e39 15%,#295455 66%,#a7c4ac);
+}
+.masthead h1 { z-index: 1; position: relative; font: 500 clamp(3rem, 7vw, 5.6rem)/1 "Georgia", serif;
+  letter-spacing: -.065em; margin: 0; text-shadow: 0 2px 18px #102b3650; }
+.landscape { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.landscape::before { content: ""; position: absolute; top: 14%; right: 15%; width: clamp(40px,7vw,85px);
+  aspect-ratio: 1; border-radius: 50%; background: #f4ce96; box-shadow: 0 0 58px #ffdfac55; }
+.landscape i { position: absolute; width: 80%; height: 140%; right: -14%; top: 55%;
+  border-radius: 50%; transform: rotate(-13deg); background: repeating-radial-gradient(ellipse at 50% 100%,
+  transparent 0 10px,#daecc434 11px 12px), #769e89; }
+.landscape i:nth-child(2) { right: 5%; top: 87%; background-color: #426f67; transform: rotate(12deg); }
+.landscape i:nth-child(3) { right: -38%; top: 68%; background-color: #215651; transform: rotate(-22deg); }
+.workspace-nav { display: flex; gap: 4px; flex-wrap: wrap; margin: 16px 0 22px; padding: 5px;
+  border: 1px solid var(--line); border-radius: 15px; background: #fbfcf7; }
+.workspace-nav button { flex: 1 1 auto; background: transparent; color: #41554f; box-shadow: none; }
+.workspace-nav button[aria-current="page"] { background: var(--ink); color: white; }
+.card { margin: 16px 0; padding: clamp(20px, 3.5vw, 38px); border-radius: 18px; border-color: var(--line);
+  box-shadow: 0 8px 30px #19362b08; gap: 18px; }
+.card h2, legend { font-size: clamp(1.35rem, 2.6vw, 1.8rem); letter-spacing: -.045em; }
+.card form, .login { display: grid; gap: 14px; }
+.workspace [aria-labelledby="find-jobs-heading"] form { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: end; }
+label { font-size: .9rem; color: #354d4c; }
+input, textarea, select { width: 100%; min-width: 0; font: inherit; font-weight: 400;
+  color: var(--ink); border: 1px solid #aebfbb; border-radius: 10px; background: #fafcf9; padding: 12px; }
+button { background: var(--pine); border-radius: 10px; padding: 11px 18px; transition: transform .15s, box-shadow .15s; }
+button:not(:disabled):hover { box-shadow: 0 3px 12px #142f3324; transform: translateY(-1px); }
+button.secondary { background: #edf3ef; color: #22584f; }
+a { color: #165f54; text-underline-offset: 3px; }
+summary { cursor: pointer; font-weight: 600; }
+.job-match { padding: 20px 0 4px; border-color: var(--line); overflow-wrap: anywhere; }
+.job-match h3 { font-size: 1.22rem; letter-spacing: -.035em; margin: 0 0 8px; }
+.job-match button, .job-match details { margin: 8px 8px 8px 0; }
+.job-match p, .card p { line-height: 1.55; }
+.auth-shell { max-width: 980px; }
+.auth-shell .login { max-width: 520px; margin: 22px auto; }
+main:has(> .login:only-child) { padding-top: 7vh; }
+main:has(> .login:only-child) .login { margin: auto; }
+.notice:not(:empty), .activity { padding: 13px 16px; background: #e3efe8; border-radius: 10px; }
+.activity::before, .working::before { content: ""; width: .85em; height: .85em; display: inline-block;
+  margin-right: .65em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+  vertical-align: -.12em; animation: spin .8s linear infinite; }
+.workspace > div:not([hidden]):has(> .card) { animation: enter .24s ease-out; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.workspace-intro {
+  display: grid; place-items: center; text-align: center; min-height: 100svh;
+  max-width: none; padding: 24px; color: #14382e;
+  background: radial-gradient(ellipse at 50% 40%, #f7fbef, transparent 58%),
+    linear-gradient(145deg, #b6d8c2, #e9f3e6 54%, #c3ddcf);
+}
+.workspace-intro .brand { font-size: clamp(2rem, 6vw, 3.5rem); }
+.workspace-intro .brand i { width: 1em; height: 1em; border-radius: .27em; }
+.workspace-intro p { margin: 14px 0 24px; }
+.intro-track { overflow: hidden; margin: auto; width: 160px; height: 3px; border-radius: 4px; background: #c0d4c6; }
+.intro-track span { display: block; height: 100%; background: #32694d; transform-origin: left; }
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-intro > div { animation: intro-reveal .5s ease-out both; }
+  .intro-track span { animation: intro-fill 1.85s ease-in-out both; }
+}
+@keyframes intro-reveal { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes intro-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes enter { from { opacity: .5; transform: translateY(5px); } }
+
+body:has(.workspace) {
+  min-height: 100svh;
+  background:
+    radial-gradient(circle, #49775e16 0.8px, transparent 1px) 0 0 / 18px 18px,
+    radial-gradient(ellipse at 8% 9%, #d8e9df 0%, transparent 48%),
+    radial-gradient(ellipse at 95% 45%, #e3ebd9 0%, transparent 50%),
+    #f6f7f0;
+}
+.workspace > div > .card {
+  background: linear-gradient(125deg, #fffffff7 40%, #f1f7f1f5);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workspace .landscape { animation: landscape-arrive 680ms cubic-bezier(.2,.75,.25,1) both; }
+  .workspace .masthead h1 { animation: title-arrive 460ms cubic-bezier(.2,.75,.25,1) both; }
+  .workspace .workspace-nav { animation: title-arrive 360ms ease-out both; }
+}
+@keyframes landscape-arrive {
+  from { transform: scale(1.045) translateY(4px); opacity: .72; }
+  to { transform: scale(1) translateY(0); opacity: 1; }
+}
+@keyframes title-arrive {
+  from { transform: translateY(8px); opacity: .66; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@media (max-width: 600px) {
+  header { min-height: 60px; }
+  .workspace-nav { gap: 2px; }
+  .workspace-nav button { font-size: .84rem; padding: 9px; }
+  .workspace [aria-labelledby="find-jobs-heading"] form { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before { animation: none !important; transition: none !important; }
+}

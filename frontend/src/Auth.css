@@ -1,0 +1,62 @@
+.auth-shell {
+  isolation: isolate; position: relative; overflow: hidden; max-width: none;
+  min-height: 100svh; display: grid; grid-template-rows: auto 1fr;
+  margin: 0; padding: 0 clamp(18px, 7vw, 112px) 5vh; color: #121a23;
+  background: url("/auth-clouds.png") center bottom / 100% clamp(195px, 40vh, 440px) no-repeat,
+    linear-gradient(170deg, #93bea8 0%, #b6d9c6 26%, #dfefe4 58%, #f0f6ef 85%, #fff);
+}
+.auth-shell::before, .auth-shell::after {
+  content: ""; position: absolute; z-index: -1; pointer-events: none; border-radius: 50%;
+  width: max(90vw, 680px); aspect-ratio: 1; left: 50%; top: 39%; transform: translateX(-50%);
+  border: 2px solid #ffffff80;
+}
+.auth-shell::after { width: max(74vw, 550px); top: 50%; border-color: #ffffff60; }
+.auth-shell header { min-height: 84px; }
+.auth-shell .brand { color: #111820; font-weight: 700; font-size: 1.32rem; }
+.auth-shell .brand i { background: url("/favicon.svg") center / contain no-repeat; border-radius: 0; }
+.auth-shell .email-card {
+  width: min(100%, 460px); max-width: none; place-self: center; margin: 16px 0;
+  padding: clamp(25px, 4vw, 42px); gap: 10px; border-radius: 28px;
+  border: 1px solid #d6eadc; background: linear-gradient(168deg,#d4eedfef,#ffffffed 43%,#ffffffed);
+  box-shadow: 0 2px 3px #52836826, 0 18px 46px -24px #345e4770, inset 0 0 0 1px #eaf7ed88;
+  backdrop-filter: blur(12px);
+}
+.email-card .auth-emblem {
+  display: grid; place-items: center; justify-self: center; width: 62px; height: 62px;
+  background: linear-gradient(#fbfffc,#e1f0e6); color: #245c46; border-radius: 19px;
+  box-shadow: inset 0 1px 2px white, 0 6px 10px #42795630; margin-bottom: 12px;
+}
+.email-card h1 { margin: 0; text-align: center; font-size: clamp(1.65rem, 4vw, 2rem); line-height: 1.15; letter-spacing: -.045em; }
+.email-card .auth-intro { margin: 0 auto 15px; max-width: 30ch; text-align: center; color: #536173; line-height: 1.45; }
+.email-card label { position: relative; }
+.email-card input { border: 1px solid #dce9df; background: #f1f6f2; border-radius: 11px; min-height: 46px; }
+.email-card input:focus-visible { outline-color: #397454; }
+.email-card .auth-input input { padding-left: 42px; font-size: 1rem; }
+.auth-input input::placeholder { color: #626e7e; }
+.email-card .lock-field input { padding-right: 48px; }
+.auth-sr { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+.mail-field::before, .lock-field::before, .lock-field::after { content: ""; position: absolute; pointer-events: none; left: 16px; }
+.mail-field::before { width: 16px; height: 12px; top: 17px; border-radius: 2px; background:
+  linear-gradient(32deg,transparent 46%,#eef2f5 48% 55%,transparent 57%) left top / 50% 70% no-repeat,
+  linear-gradient(-32deg,transparent 46%,#eef2f5 48% 55%,transparent 57%) right top / 50% 70% no-repeat,#758394; }
+.lock-field::before { width: 14px; height: 11px; border-radius: 3px; top: 21px; background: #758394; }
+.lock-field::after { width: 7px; height: 8px; left: 18px; top: 14px; border: 2px solid #758394; border-radius: 6px; }
+.email-card .auth-eye { position: absolute; right: 2px; top: 0; height: 100%; width: 43px; display:grid;
+  place-items:center; background:transparent; color:#586777; padding:0; }
+.auth-eye i { width: 16px; height: 11px; border: 1.8px solid; border-radius: 70% 30%; transform: rotate(20deg); }
+.auth-eye i::after { content:""; display:block; width:4px; height:4px; background:currentColor; border-radius:50%; margin:2px auto; }
+.auth-eye[aria-pressed=false]::after { content:""; position:absolute; height:2px; width:19px; background:currentColor; transform:rotate(38deg); }
+.email-card .auth-forgot { justify-self: end; color:#303a48; font-size:.9rem; text-decoration:none; }
+.email-card .auth-forgot:hover { text-decoration:underline; }
+.email-card .auth-submit { width:100%; min-height:47px; margin-top:6px; background:linear-gradient(#363741,#15151c);
+  border:1px solid #15151b; border-radius:12px; box-shadow:inset 0 1px 0 #ffffff45; }
+.email-card button.secondary { justify-self:center; background:transparent; color:#354457; font-size:.92rem; }
+.email-card .notice, .email-card .activity { margin:0; font-size:.9rem; }
+@media(max-width:540px) {
+  .auth-shell header { min-height:66px; }
+  .auth-shell { padding-bottom:4vh; }
+  .auth-shell .email-card { border-radius:22px; }
+}
+
+.recovery-card form { display: grid; gap: 14px; }
+.recovery-card .return-link { justify-self: center; margin-top: 8px; color: #245c46; }
