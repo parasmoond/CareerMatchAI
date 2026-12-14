@@ -60,6 +60,29 @@ def request_structured(instructions, data, schema):
                 result = json.load(response)["candidates"][0]
             break
         except HTTPError as exc:
+
+            if exc.code == 400:
+                try:
+                    error_data = json.loads(
+                        exc.read().decode("utf-8")
+                    )
+
+                    message = error_data.get(
+                        "error", {}
+                    ).get("message", "Unknown error")
+
+                    api_key = os.environ.get("GEMINI_API_KEY")
+                    if api_key:
+                        message = message.replace(api_key, "[REDACTED]")
+
+                    print(
+                        f"Gemini HTTP 400: {message[:1500]}",
+                        flush=True,
+                    )
+
+                except (ValueError, UnicodeError):
+                    print("Could not decode Gemini error.")
+
             exc.close()
             if exc.code != 503 or attempt == 2:
                 raise

@@ -4,6 +4,10 @@ import './index.css'
 import App from './App.tsx'
 import PasswordRecovery from './PasswordRecovery'
 
+import WinterCorners from "./WinterCorners"
+import "./Theme.css"
+import "./Surfaces.css"
+
 const path = window.location.pathname
 const resetToken = path === "/reset-password"
   ? new URLSearchParams(window.location.hash.slice(1)).get("token") ?? ""
@@ -23,5 +27,6 @@ createRoot(document.getElementById('root')!).render(
 ) : (
   <App />
 )}
+    <WinterCorners />
   </StrictMode>,
 )

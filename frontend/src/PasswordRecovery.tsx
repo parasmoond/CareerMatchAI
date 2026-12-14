@@ -1,3 +1,4 @@
+import ThemeSwitch from "./ThemeSwitch"
 import { useState } from "react"
 import type { FormEvent } from "react"
 
@@ -53,7 +54,7 @@ export default function PasswordRecovery({ mode, token }: Props) {
 
   return (
     <main className="auth-shell">
-      <header><strong className="brand"><i aria-hidden="true" />CareerMatchAI</strong></header>
+      <header><strong className="brand"><i aria-hidden="true" />CareerMatchAI</strong><ThemeSwitch /></header>
       <section className="card login email-card recovery-card">
         <img className="auth-emblem" src="/favicon.svg" alt="" />
         <h1>{done ? (resetting ? "Password updated" : "Check your inbox") : resetting ? "Choose a new password" : "Forgot password?"}</h1>

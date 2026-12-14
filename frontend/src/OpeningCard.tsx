@@ -1,6 +1,8 @@
 import type { ReactNode } from "react"
+import { SkillGapButton } from "./SkillGap"
 
 type Opening = {
+  id: string
   title: string
   company: string
   location: string
@@ -8,6 +10,7 @@ type Opening = {
   work_mode?: string
   apply_url: string | null
   active?: boolean
+  is_sample?: boolean
 }
 
 export default function OpeningCard({ job, children }: { job: Opening; children?: ReactNode }) {
@@ -22,6 +25,7 @@ export default function OpeningCard({ job, children }: { job: Opening; children?
       {job.active === false ? <strong className="opening-status">Closed</strong> :
         job.apply_url && <a href={job.apply_url} target="_blank" rel="noopener noreferrer">View posting and apply</a>}
       {children}
+      {job.active !== false && !job.is_sample && <SkillGapButton job={job} />}
     </article>
   )
 }

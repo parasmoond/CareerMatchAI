@@ -3,6 +3,7 @@ from hashlib import sha256
 import re
 import unicodedata
 from typing import Literal
+from pydantic import ValidationError
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -200,3 +201,18 @@ def evaluate(job_id, title, parsed, prefs, resume, *, counts_by_reason=None):
     possible = 35 + sum(weights[g] for g in counts)
     return dict(match_score=None if pending else round(100 * earned / possible, 1),
                 evidence=evidence, checks=checks, pending=pending)
+
+
+PreparationStatus = Literal["awaiting", "incomplete", "ready"]
+
+
+def preparation_status(title: str, description: str, cache: dict) -> PreparationStatus:
+    if cache.get("fingerprint") != fingerprint(title, description):
+        return "awaiting"
+
+    try:
+        rules = ParsedJob.model_validate(cache.get("rules"))
+    except ValidationError:
+        return "incomplete"
+
+    return "ready" if rules.complete else "incomplete"

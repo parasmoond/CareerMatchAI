@@ -13,6 +13,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 
 from backend.database import engine
+from backend.eligibility import preparation_status
 from backend.models import Job, JobEmbedding
 
 
@@ -106,10 +107,11 @@ def current_embedding():
     )
 
 
-def index_jobs(limit: int, title: str) -> None:
+def index_jobs(limit: int, title: str, job_id: str | None = None, *,
+               match_ready_only: bool = False, preview: bool = False) -> int:
     document = searchable_document()
     statement = (
-        select(Job.id, document.label("document"))
+        select(Job.id, Job.title, Job.company, Job.location, document.label("document"))
         .outerjoin(JobEmbedding, JobEmbedding.job_id == Job.id)
         .where(
             *active_filters(),
@@ -117,10 +119,14 @@ def index_jobs(limit: int, title: str) -> None:
         )
         .order_by(Job.id)
     )
+    if job_id is not None:
+        statement = statement.where(Job.id == job_id)
     if title.strip():
         statement = statement.where(Job.title.icontains(title.strip(), autoescape=True))
-    if limit:
-        statement = statement.limit(limit)
+    if match_ready_only:
+        statement = statement.add_columns(Job.description, Job.evidence_criteria).where(
+            Job.evidence_criteria["rules"]["complete"].as_boolean().is_(True)
+        )
 
     # Read in small pages. No database connection is held during a Gemini call.
     last_id = None
@@ -138,7 +144,12 @@ def index_jobs(limit: int, title: str) -> None:
 
         for row in rows:
             last_id = row.id
+            if match_ready_only and preparation_status(row.title, row.description, row.evidence_criteria or {}) != "ready":
+                continue
             examined += 1
+            if preview:
+                print(f"{row.title} | {row.company} | {row.location} | {row.id}")
+                continue
             digest = hashlib.md5(row.document.encode("utf-8")).hexdigest()
             vector = embed(row.document)
 
@@ -175,7 +186,11 @@ def index_jobs(limit: int, title: str) -> None:
             saved += 1
             print(f"Indexed {saved}: {row.id}", flush=True)
 
+    if preview:
+        print(f"Preview: {examined} listings selected.")
+        return 0
     print(f"Finished. Saved {saved} current job embeddings.")
+    return saved
 
 
 def ranked_ids(query: str, location: str, employment_type: str, mode: str, company: str = ""):
@@ -233,10 +248,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--limit", type=int, default=10, help="0 indexes all remaining jobs")
     parser.add_argument("--title", default="", help="Only index matching job titles")
+    parser.add_argument("--job-id", help="Only index this exact catalogue listing")
+    parser.add_argument("--match-ready-only", action="store_true", help="Require complete, current matching rules")
+    parser.add_argument("--preview", action="store_true", help="Show selected listings without embedding or writing")
     args = parser.parse_args()
     if args.limit < 0:
         parser.error("--limit must be zero or positive")
     try:
-        index_jobs(args.limit, args.title)
+        index_jobs(args.limit, args.title, args.job_id, match_ready_only=args.match_ready_only, preview=args.preview)
     except EmbeddingUnavailable as exc:
         raise SystemExit(str(exc)) from exc

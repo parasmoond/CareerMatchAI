@@ -27,7 +27,7 @@ from backend.models import SavedJob
 from backend.database import engine
 from backend.models import Job, ConfirmedResume, CandidateProfile
 from backend.employer_matching import RequirementMatch
-from backend.eligibility import Preferences, ParsedJob, evaluate, fingerprint
+from backend.eligibility import Preferences, ParsedJob, PreparationStatus, evaluate, fingerprint, preparation_status
 
 from backend.auth import RegisteredUser, get_current_user
 
@@ -50,23 +50,8 @@ class JobListing(BaseModel):
     source: str | None = None
 
 
-PreparationStatus = Literal["awaiting", "incomplete", "ready"]
-
-
 class CatalogueListing(JobListing):
     preparation_status: PreparationStatus
-
-
-def preparation_status(title: str, description: str, cache: dict) -> PreparationStatus:
-    if cache.get("fingerprint") != fingerprint(title, description):
-        return "awaiting"
-
-    try:
-        rules = ParsedJob.model_validate(cache.get("rules"))
-    except ValidationError:
-        return "incomplete"
-
-    return "ready" if rules.complete else "incomplete"
 
 
 @router.get("", response_model=list[CatalogueListing])
@@ -159,6 +144,10 @@ def match_my_jobs(
     view: Literal["recommended", "pending"] = "recommended",
     explain: bool = False,
 ) -> list[JobMatch] | MatchReport:
+    return match_candidates(current_user, limit, view, explain)
+
+
+def match_candidates(current_user, limit, view, explain=False, *, company="", location="", employment_type="", keywords=""):
     resume_query = select(ConfirmedResume.content).where(
         ConfirmedResume.user_id == current_user.id
     )
@@ -189,7 +178,13 @@ def match_my_jobs(
             Job.apply_url.is_not(None),
         )
 
-        location = (profile.preferred_location or "").strip() if profile else ""
+        if company:
+            query = query.where(Job.company.istartswith(company, autoescape=True))
+        if employment_type:
+            query = query.where(employment_filter(employment_type))
+        for term in keywords.split():
+            query = query.where(Job.title.icontains(term, autoescape=True) | Job.description.icontains(term, autoescape=True))
+        location = location or ((profile.preferred_location or "").strip() if profile else "")
         if location:
             query = query.where(
                 Job.location.icontains(location, autoescape=True)
@@ -233,7 +228,7 @@ def match_my_jobs(
 
                 bucket = "pending" if verdict["pending"] else "recommended"
                 counts[bucket] += 1
-                if bucket != view:
+                if view != "both" and bucket != view:
                     continue
 
                 match = JobMatch(job=JobListing(**row), **verdict)
@@ -271,6 +266,11 @@ def match_my_jobs(
             key=lambda item: (-fused[item[0].job.id], evidence_key(item)),
         )
         matches = [match for match, _ in ordered[:limit]]
+
+        if view == "both":
+            recommended = [match for match, _ in ordered if not match.pending][:limit]
+            pending = [match for match, _ in ordered if match.pending][:3]
+            return recommended + pending
 
         if explain:
             return MatchReport(

@@ -6,9 +6,11 @@ import re
 from threading import Event
 from urllib.error import HTTPError
 
-from backend.models import JobSearchInterest
+from backend.models import JobEmbedding, JobSearchInterest
+from backend.job_search import EmbeddingUnavailable, active_filters, current_embedding, index_jobs
+from backend.eligibility import preparation_status
 
-from sqlalchemy import func, insert, select, text, update
+from sqlalchemy import func, insert, or_, select, text, update
 
 from backend.database import engine
 from backend.eligibility import contains, fingerprint, role_key
@@ -33,11 +35,11 @@ def reserve(daily_limit):
         # Serialize check-and-reserve across Uvicorn instances.
         if not conn.scalar(text("SELECT pg_try_advisory_xact_lock(736192804)")):
             return None
-        used = conn.scalar(select(func.count()).select_from(Attempt).where(Attempt.started_at >= midnight))
+        used = conn.scalar(select(func.count()).select_from(Attempt).where(Attempt.started_at >= midnight, Attempt.state.not_like("embed:%")))
         if used >= daily_limit:
             return None
         recent = conn.execute(select(Attempt.job_id, Attempt.fingerprint, Attempt.state, Attempt.started_at)
-                              .where(Attempt.started_at >= now - timedelta(days=1))).all()
+                              .where(Attempt.started_at >= now - timedelta(days=1), Attempt.state.not_like("embed:%"))).all()
         if any(a.state == "running" and a.started_at > now - timedelta(minutes=10) for a in recent):
             return None
         if any(a.state == "provider_error" and a.started_at > now - timedelta(hours=1) for a in recent):
@@ -99,11 +101,63 @@ def reserve(daily_limit):
         return attempt, row, digest
 
 
-def run(stop: Event, daily_limit: int):
+def reserve_embedding(daily_limit):
+    """Reserve one provider attempt before releasing the database transaction."""
+    now = datetime.now(timezone.utc)
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    with engine.begin() as conn:
+        if not conn.scalar(text("SELECT pg_try_advisory_xact_lock(736192805)")):
+            return None
+        recent = conn.execute(
+            select(Attempt.job_id, Attempt.state, Attempt.started_at)
+            .where(Attempt.state.like("embed:%"), Attempt.started_at >= min(midnight, now - timedelta(hours=1)))
+        ).all()
+        if sum(a.started_at >= midnight for a in recent) >= daily_limit:
+            return None
+        if any(a.state == "embed:running" and a.started_at > now - timedelta(minutes=10) for a in recent):
+            return None
+        failures = {a.job_id for a in recent if a.state == "embed:error" and a.started_at > now - timedelta(hours=1)}
+        if any(a.state == "embed:error" and a.started_at > now - timedelta(minutes=10) for a in recent):
+            return None
+        candidates = (
+            select(Job.id, Job.title, Job.description, Job.evidence_criteria)
+            .outerjoin(JobEmbedding, JobEmbedding.job_id == Job.id)
+            .where(*active_filters(), Job.evidence_criteria["rules"]["complete"].as_boolean().is_(True),
+                   or_(JobEmbedding.job_id.is_(None), ~current_embedding()))
+            .order_by(Job.id)
+        )
+        for row in conn.execute(candidates.execution_options(yield_per=50)):
+            cache = row.evidence_criteria
+            if row.id in failures or preparation_status(row.title, row.description, cache) != "ready":
+                continue
+            attempt = conn.scalar(insert(Attempt).values(
+                job_id=row.id, fingerprint=cache["fingerprint"], started_at=now, state="embed:running"
+            ).returning(Attempt.id))
+            return attempt, row.id
+    return None
+
+
+def embed_ready_job(daily_limit):
+    reservation = reserve_embedding(daily_limit)
+    if not reservation:
+        return
+    attempt, job_id = reservation
+    try:
+        saved = index_jobs(1, "", job_id, match_ready_only=True)
+        state = "embed:saved" if saved else "embed:stale"
+    except EmbeddingUnavailable as exc:
+        state = "embed:error"
+        log.warning("Job embedding deferred for %s: %s", job_id, exc)
+    with engine.begin() as conn:
+        conn.execute(update(Attempt).where(Attempt.id == attempt).values(state=state))
+    log.info("Job embedding %s: %s", state, job_id)
+
+
+def run(stop: Event, daily_limit: int, embedding_limit: int):
     while not stop.is_set():
         try:
             for _ in range(2):
-                if stop.is_set() or not os.getenv("GEMINI_API_KEY"):
+                if daily_limit <= 0 or stop.is_set() or not os.getenv("GEMINI_API_KEY"):
                     break
                 reservation = reserve(daily_limit)
                 if not reservation:
@@ -123,4 +177,9 @@ def run(stop: Event, daily_limit: int):
                 log.info("Job preparation %s: %s", "saved" if saved else "superseded", row.title)
         except Exception:
             log.exception("Job preparation cycle failed")
+        if embedding_limit > 0 and not stop.is_set() and os.getenv("GEMINI_API_KEY"):
+            try:
+                embed_ready_job(embedding_limit)
+            except Exception:
+                log.exception("Job embedding cycle failed")
         stop.wait(300)

@@ -4,6 +4,15 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg?v=careermatch-1" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      try {
+        const saved = localStorage.getItem("careermatchai.theme")
+        document.documentElement.dataset.theme = saved === "dark" || saved === "light" || saved === "winter"
+          ? saved : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
+      } catch {
+        document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
+      }
+    </script>
     <title>CareerMatchAI · Career workspace</title>
   </head>
   <body>

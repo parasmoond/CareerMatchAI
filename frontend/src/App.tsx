@@ -1,12 +1,16 @@
+import ThemeSwitch from "./ThemeSwitch"
+import { startWinterSession } from "./winterWind"
 import OpeningCard from "./OpeningCard"
-import { useEffect, useState } from "react"
+import Learning, { type Target } from "./Learning"
+import { useEffect, useRef, useState } from "react"
+import { SkillGapProvider } from "./SkillGap"
 import type { FormEvent } from "react"
 import "./App.css"
 import "./Workspace.css"
 import "./Auth.css"
 import MatchingPreferences, { preferencesRequest } from "./MatchingPreferences"
 import EmployerJobs from "./EmployerJobs"
-import CareerAssistant from "./CareerAssistant"
+import CareerAssistant, { type AssistantHandle } from "./CareerAssistant"
 const sessionKey = "careermatchai.access_token"
 
 const sections = [
@@ -95,8 +99,17 @@ type SavedOpening = {
 }
 
 export default function App() {
-  const pages = ["Find jobs", "My matches", "Saved jobs", "Assistant", "Résumé"] as const
+  const pages = ["Find jobs", "My matches", "Saved jobs", "My learning", "Assistant", "Résumé"] as const
+  const [planId, setPlanId] = useState<number>()
+  const [target, setTarget] = useState<Target>()
+  function openLearning(id?: number, job?: Target) {
+    setPlanId(id)
+    setTarget(job)
+    setPage("My learning")
+    window.scrollTo(0, 0)
+  }
   const [page, setPage] = useState<typeof pages[number]>("Find jobs")
+  const assistant = useRef<AssistantHandle>(null)
   const [token, setToken] = useState(() => sessionStorage.getItem(sessionKey) ?? "")
   const [openingWorkspace, setOpeningWorkspace] = useState(false)
   useEffect(() => {
@@ -146,6 +159,8 @@ export default function App() {
 }
 
   function signOut(message = "") {
+    setPlanId(undefined)
+    setTarget(undefined)
     setOpeningWorkspace(false)
     setShowPassword(false)
     setPage("Find jobs")
@@ -254,6 +269,7 @@ if (isSignup) {
 
     const result = await api<{ access_token: string }>("/auth/login", options)
     sessionStorage.setItem(sessionKey, result.access_token)
+    startWinterSession()
     setOpeningWorkspace(true)
     setToken(result.access_token)
   } catch (error) {
@@ -373,24 +389,27 @@ if (isSignup) {
       <header>
         <strong className="brand"><i aria-hidden="true" />CareerMatchAI</strong>
         {token && <nav aria-label="Workspace" className="workspace-nav">
-          {pages.map((item, index) => <button key={item} type="button" aria-current={page === item ? "page" : undefined}
-            onClick={() => setPage(item)}><span aria-hidden="true">{["⌕", "◎", "▤", "✦", "▧"][index]}</span>{item}</button>)}
+          {pages.map((item, index) => <button key={item} type="button" className={item === "Assistant" ? "assistant-link" : undefined} aria-current={page === item ? "page" : undefined}
+            onClick={() => { setPage(item); window.scrollTo(0, 0) }}><span aria-hidden="true">{item === "My learning"
+              ? <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M2 5q5-2 10 1 5-3 10-1v14q-5-2-10 1-5-3-10-1zM12 6v14"/></svg>
+              : ["⌕", "◎", "▤", "", "✦", "▧"][index]}</span>{item}</button>)}
         </nav>}
+        <div className="theme-actions"><ThemeSwitch />
         {token && (
           <button className="secondary account-exit" disabled={!!busy} onClick={() => {
             if (!dirty || window.confirm("Sign out and discard unsaved edits?")) signOut()
           }}>
             Sign out
           </button>
-        )}
+        )}</div>
       </header>
 
-      {token && <div className="masthead">
+      {token && page !== "Assistant" && page !== "My learning" && <div className="masthead">
         <div className="mountain-view" aria-hidden="true" />
         <h1 key={page}>{page === "Find jobs" ? <>Find your<br /><em>next role.</em></> : page}</h1>
-        {page === "Find jobs" && <button className="hero-assistant" onClick={() => setPage("Assistant")}>Ask the assistant <span aria-hidden="true">↗</span></button>}
+        {page === "Find jobs" && <button className="hero-assistant" onClick={() => setPage("Assistant")}><b aria-hidden="true">✦</b> Ask the assistant <span aria-hidden="true">↗</span></button>}
       </div>}
-      {token && <p className={busy ? "activity" : "notice"} role="status" aria-live="polite">{busy || notice}</p>}
+      {token && page !== "My learning" && <p className={busy ? "activity" : "notice"} role="status" aria-live="polite">{busy || notice}</p>}
 
       {!token ? (
         <form className="card login email-card" onSubmit={submitAuth}>
@@ -486,7 +505,15 @@ if (isSignup) {
 
 </form>
       ) : (
-        <>
+        <SkillGapProvider token={token} dirty={dirty}
+          onBuild={job => openLearning(planId, job)}
+          onResume={() => setPage("Résumé")}
+          onExpired={() => signOut("Your session expired. Sign in again.")}
+          onAsk={job => {
+            if (!assistant.current?.prepare(job)) return false
+            setPage("Assistant")
+            return true
+          }}>
           <div hidden={page !== "Résumé"}>
           <form className="card" onSubmit={extract}>
             <h2>Upload a PDF</h2>
@@ -520,7 +547,16 @@ if (isSignup) {
           )}
 
           </div>
-          <div hidden={page !== "Assistant"}><CareerAssistant token={token} /></div>
+          <div className="assistant-pane" hidden={page !== "Assistant"}><CareerAssistant ref={assistant} token={token} onOpen={openLearning} /></div>
+          {page === "My learning" && <Learning token={token} planId={planId} target={target}
+            onSelect={setPlanId} onDismiss={() => setTarget(undefined)} dirty={dirty}
+            onResume={() => {setTarget(undefined);setPage("Résumé")}}
+            onCoach={(id, title, question) => {
+              if (!assistant.current?.coach(id, title, question)) return false
+              setPage("Assistant")
+              window.scrollTo(0, 0)
+              return true
+            }} />}
           <div hidden={page !== "Find jobs"}><EmployerJobs token={token} /></div>
           <div hidden={page !== "Saved jobs"}>
 
@@ -687,7 +723,7 @@ if (isSignup) {
 )}
 
           </div>
-        </>
+        </SkillGapProvider>
       )}
     </main>
   )

@@ -8,12 +8,13 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from backend.career_assistant import router as assistant_router
 from backend.jobs import router as jobs_router
-
+from backend.assistant_chat import router as assistant_chat_router
 from backend.resumes import router as resumes_router
-
+from backend.skill_gap import router as skill_gap_router
 from backend.profile import router as profile_router
-
+from backend.roadmap_engine import router as roadmap_router
 from backend.auth import router as auth_router
+from backend.roadmap_storage import router as roadmap_storage_router
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(PROJECT_ROOT / ".env")
@@ -23,9 +24,10 @@ async def lifespan(app: FastAPI):
     from backend.preparation_worker import run
 
     daily_limit = int(os.getenv("JOB_PREP_DAILY_LIMIT", "10"))
+    embedding_limit = int(os.getenv("JOB_EMBED_DAILY_LIMIT", str(daily_limit)))
     stop = Event()
-    if daily_limit > 0:
-        Thread(target=run, args=(stop, daily_limit), name="job-preparation", daemon=True).start()
+    if daily_limit > 0 or embedding_limit > 0:
+        Thread(target=run, args=(stop, daily_limit, embedding_limit), name="job-preparation", daemon=True).start()
     try:
         yield
     finally:
@@ -39,7 +41,11 @@ app.include_router(auth_router)
 app.include_router(profile_router)
 app.include_router(resumes_router)
 app.include_router(jobs_router)
+app.include_router(skill_gap_router)
 app.include_router(assistant_router)
+app.include_router(assistant_chat_router)
+app.include_router(roadmap_router)
+app.include_router(roadmap_storage_router)
 
 @app.get("/health/live")
 def liveness() -> dict[str, str]:
