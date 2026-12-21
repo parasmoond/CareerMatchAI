@@ -1,4 +1,6 @@
-"""Bounded background preparation for profiles with saved target roles."""
+"""CareerMatchAI catalogue coverage. Run with --help for reporting and manual batches."""
+import argparse
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 import logging
 import os
@@ -6,15 +8,12 @@ import re
 from threading import Event
 from urllib.error import HTTPError
 
-from backend.models import JobEmbedding, JobSearchInterest
-from backend.job_search import EmbeddingUnavailable, active_filters, current_embedding, index_jobs
-from backend.eligibility import preparation_status
-
-from sqlalchemy import func, insert, or_, select, text, update
+from sqlalchemy import insert, select, text, update
 
 from backend.database import engine
-from backend.eligibility import contains, fingerprint, role_key
-from backend.models import CandidateProfile, Job, PreparationAttempt as Attempt
+from backend.eligibility import contains, fingerprint, preparation_status, role_key
+from backend.job_search import EmbeddingUnavailable, active_filters, current_embedding, index_jobs
+from backend.models import CandidateProfile, Job, JobEmbedding, JobSearchInterest, PreparationAttempt as Attempt
 from backend.prepare_job_rules import extract, save_rules
 
 
@@ -28,158 +27,270 @@ LEVEL_HINTS = {
 }
 
 
-def reserve(daily_limit):
-    now = datetime.now(timezone.utc)
-    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    with engine.begin() as conn:
-        # Serialize check-and-reserve across Uvicorn instances.
-        if not conn.scalar(text("SELECT pg_try_advisory_xact_lock(736192804)")):
-            return None
-        used = conn.scalar(select(func.count()).select_from(Attempt).where(Attempt.started_at >= midnight, Attempt.state.not_like("embed:%")))
-        if used >= daily_limit:
-            return None
-        recent = conn.execute(select(Attempt.job_id, Attempt.fingerprint, Attempt.state, Attempt.started_at)
-                              .where(Attempt.started_at >= now - timedelta(days=1), Attempt.state.not_like("embed:%"))).all()
-        if any(a.state == "running" and a.started_at > now - timedelta(minutes=10) for a in recent):
-            return None
-        if any(a.state == "provider_error" and a.started_at > now - timedelta(hours=1) for a in recent):
-            return None
-        blocked = {(a.job_id, a.fingerprint) for a in recent if a.state != "saved"}
-        targets = []
-        for row in conn.execute(select(CandidateProfile.target_role, CandidateProfile.matching_preferences)):
-            prefs = row.matching_preferences or {}
-            for role in prefs.get("roles", []) or [row.target_role]:
-                if role and role.strip():
-                    targets.append((role_key(role), set(prefs.get("levels", []))))
-        recent_pages = conn.scalars(
-            select(JobSearchInterest.job_ids).where(
-                JobSearchInterest.searched_at >= now - timedelta(hours=24)
-            )
-        )
-        searched_ids = {
-            job_id
-            for page in recent_pages
-            for job_id in page
-        }
+def now_utc():
+    return datetime.now(timezone.utc)
 
-        if not targets and not searched_ids:
-            return None
-        query = select(Job.id, Job.title, Job.description,
-                       Job.evidence_criteria["fingerprint"].as_string().label("cached")).where(
-            Job.active.is_(True), Job.is_sample.is_(False), Job.apply_url.is_not(None)
-        ).order_by(Job.last_seen.desc().nulls_last(), Job.id)
-        best = None
-        best_priority = 0
-        rows = conn.execute(query.execution_options(yield_per=100))
-        for row in rows:
-            title = role_key(row.title)
-            priority = 0
-            for role, levels in targets:
-                if not contains(title, role):
-                    continue
-                level_hit = any(re.search(LEVEL_HINTS[level], title) for level in levels if level in LEVEL_HINTS)
-                priority = max(priority, 2 if level_hit or not levels else 1)
-            if row.id in searched_ids:
-                priority += 3
-            if priority <= best_priority:
-                continue
-            digest = fingerprint(row.title, row.description)
-            if row.cached == digest or (row.id, digest) in blocked:
-                continue
-            best, best_priority = (row, digest), priority
-            highest_possible = 5 if searched_ids and targets else (
-                3 if searched_ids else 2
-            )
-            if priority == highest_possible:
+
+def interests(conn):
+    targets = set()
+    for row in conn.execute(select(CandidateProfile.target_role, CandidateProfile.matching_preferences)):
+        prefs = row.matching_preferences or {}
+        for role in prefs.get("roles") or [row.target_role]:
+            if role and role.strip():
+                targets.add((role_key(role), tuple(prefs.get("levels") or [])))
+    pages = conn.scalars(select(JobSearchInterest.job_ids).where(
+        JobSearchInterest.searched_at >= now_utc() - timedelta(hours=24)
+    ))
+    return targets, {job_id for page in pages for job_id in page}
+
+
+def priority(row, targets, searched):
+    title = role_key(row.title)
+    score = 0
+    for role, levels in targets:
+        if contains(title, role):
+            level_hit = any(re.search(LEVEL_HINTS[k], title) for k in levels if k in LEVEL_HINTS)
+            score = max(score, 2 if not levels or level_hit else 1)
+            if score == 2:
                 break
-        rows.close()
-        if best is None:
+    return score + (3 if row.id in searched else 0)
+
+
+def listings():
+    return (
+        select(Job.id, Job.title, Job.description, Job.evidence_criteria,
+               Job.apply_url, current_embedding().label("embedded"))
+        .outerjoin(JobEmbedding, JobEmbedding.job_id == Job.id)
+        .where(*active_filters())
+    )
+
+
+def status(row):
+    cache = row.evidence_criteria
+    return preparation_status(row.title, row.description, cache if isinstance(cache, dict) else {})
+
+
+def coverage():
+    counts = Counter()
+    with engine.connect() as conn:
+        for row in conn.execute(listings().execution_options(yield_per=100)):
+            counts["active"] += 1
+            counts["embedded"] += int(bool(row.embedded))
+            if row.apply_url is None:
+                counts["no_url"] += 1
+                continue
+            state = status(row)
+            counts[state] += 1
+            counts["both"] += int(state == "ready" and bool(row.embedded))
+    return counts
+
+
+def report():
+    c = coverage()
+    total = c["active"]
+    eligible = total - c["no_url"]
+    print(f"Active real jobs:              {total}")
+    print(f"Current embeddings:            {c['embedded']} / {total}")
+    print(f"Missing or stale embeddings:   {total - c['embedded']}")
+    print(f"No application URL:            {c['no_url']}")
+    print(f"Complete current rules:        {c['ready']} / {eligible}")
+    print(f"Missing or stale rules:        {c['awaiting']}")
+    print(f"Incomplete rules:              {c['incomplete']}")
+    print(f"Ready for both:                {c['both']} / {eligible}")
+    print(f"Ready but need embeddings:     {c['ready'] - c['both']}")
+
+
+def allowance(conn, embedding, limit, now):
+    """Check shared UTC limits and provider cooldowns. Called again under lock."""
+    if limit <= 0:
+        return 0, "disabled"
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    prefix = "embed:" if embedding else ""
+    is_embed = Attempt.state.like("embed:%")
+    rows = conn.execute(select(Attempt.started_at, Attempt.state).where(
+        is_embed if embedding else ~is_embed,
+        Attempt.started_at >= min(midnight, now - timedelta(hours=1))
+    )).all()
+    left = limit - sum(row.started_at >= midnight for row in rows)
+    if left <= 0:
+        return 0, "daily attempt limit reached"
+    for row in rows:
+        age = now - row.started_at
+        if row.state == prefix + "running" and age < timedelta(minutes=15):
+            return 0, "another attempt is running"
+        if row.state in ("provider_error", "embed:error") and age < timedelta(hours=1):
+            return 0, "provider cooldown (up to 1 hour)"
+    return left, ""
+
+
+def deferred(conn, embedding, now):
+    # Failure cooldowns apply only to the same version of a posting.
+    is_embed = Attempt.state.like("embed:%")
+    rows = conn.execute(select(Attempt.job_id, Attempt.fingerprint, Attempt.state, Attempt.started_at)
+                        .where(is_embed if embedding else ~is_embed,
+                               Attempt.started_at >= now - timedelta(days=7)))
+    delays = {"failed": 24, "incomplete": 168, "provider_error": 1, "embed:error": 1}
+    return {(r.job_id, r.fingerprint) for r in rows
+            if r.state in delays and now - r.started_at < timedelta(hours=delays[r.state])}
+
+
+def plan(conn, embedding, count):
+    """Scan once per lane, retaining only priority, ID and title. No provider calls."""
+    targets, searched = interests(conn)
+    blocked = deferred(conn, embedding, now_utc())
+    query = listings().order_by(Job.last_seen.desc().nulls_last(), Job.id)
+    if embedding:
+        query = query.where(current_embedding().is_not(True))
+    else:
+        query = query.where(Job.apply_url.is_not(None))
+    candidates = []
+    for row in conn.execute(query.execution_options(yield_per=100)):
+        state = status(row)
+        if not embedding and state == "ready":
+            continue
+        if blocked and (row.id, fingerprint(row.title, row.description)) in blocked:
+            continue
+        interest = priority(row, targets, searched)
+        if embedding:
+            rank = (row.apply_url is not None and state == "ready", interest)
+        else:
+            rank = (interest, state == "awaiting", bool(row.embedded))
+        candidates.append((rank, row.id, row.title))
+    # Stable sorting retains last_seen and ID order within each priority.
+    candidates.sort(key=lambda candidate: candidate[0], reverse=True)
+    return candidates[:count]
+
+
+def reserve(job_id, embedding, limit):
+    """Serialize claims only. Never keep a DB transaction open while calling Gemini."""
+    with engine.begin() as conn:
+        lock = 736192805 if embedding else 736192804
+        if not conn.scalar(text("SELECT pg_try_advisory_xact_lock(:key)"), {"key": lock}):
             return None
-        row, digest = best
-        attempt = conn.scalar(insert(Attempt).values(job_id=row.id, fingerprint=digest,
-                              started_at=now, state="running").returning(Attempt.id))
+        now = now_utc()
+        left, _ = allowance(conn, embedding, limit, now)
+        if not left:
+            return None
+        row = conn.execute(listings().where(Job.id == job_id)).one_or_none()
+        if row is None:
+            return None
+        if embedding and row.embedded:
+            return None
+        if not embedding and (row.apply_url is None or status(row) == "ready"):
+            return None
+        digest = fingerprint(row.title, row.description)
+        if (job_id, digest) in deferred(conn, embedding, now):
+            return None
+        attempt = conn.scalar(insert(Attempt).values(
+            job_id=job_id, fingerprint=digest, started_at=now,
+            state="embed:running" if embedding else "running"
+        ).returning(Attempt.id))
         return attempt, row, digest
 
 
-def reserve_embedding(daily_limit):
-    """Reserve one provider attempt before releasing the database transaction."""
-    now = datetime.now(timezone.utc)
-    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    with engine.begin() as conn:
-        if not conn.scalar(text("SELECT pg_try_advisory_xact_lock(736192805)")):
-            return None
-        recent = conn.execute(
-            select(Attempt.job_id, Attempt.state, Attempt.started_at)
-            .where(Attempt.state.like("embed:%"), Attempt.started_at >= min(midnight, now - timedelta(hours=1)))
-        ).all()
-        if sum(a.started_at >= midnight for a in recent) >= daily_limit:
-            return None
-        if any(a.state == "embed:running" and a.started_at > now - timedelta(minutes=10) for a in recent):
-            return None
-        failures = {a.job_id for a in recent if a.state == "embed:error" and a.started_at > now - timedelta(hours=1)}
-        if any(a.state == "embed:error" and a.started_at > now - timedelta(minutes=10) for a in recent):
-            return None
-        candidates = (
-            select(Job.id, Job.title, Job.description, Job.evidence_criteria)
-            .outerjoin(JobEmbedding, JobEmbedding.job_id == Job.id)
-            .where(*active_filters(), Job.evidence_criteria["rules"]["complete"].as_boolean().is_(True),
-                   or_(JobEmbedding.job_id.is_(None), ~current_embedding()))
-            .order_by(Job.id)
-        )
-        for row in conn.execute(candidates.execution_options(yield_per=50)):
-            cache = row.evidence_criteria
-            if row.id in failures or preparation_status(row.title, row.description, cache) != "ready":
-                continue
-            attempt = conn.scalar(insert(Attempt).values(
-                job_id=row.id, fingerprint=cache["fingerprint"], started_at=now, state="embed:running"
-            ).returning(Attempt.id))
-            return attempt, row.id
-    return None
+def finish(conn, attempt, state):
+    conn.execute(update(Attempt).where(Attempt.id == attempt).values(state=state))
 
 
-def embed_ready_job(daily_limit):
-    reservation = reserve_embedding(daily_limit)
-    if not reservation:
-        return
-    attempt, job_id = reservation
+def process(claim, embedding):
+    attempt, row, digest = claim
     try:
-        saved = index_jobs(1, "", job_id, match_ready_only=True)
-        state = "embed:saved" if saved else "embed:stale"
-    except EmbeddingUnavailable as exc:
-        state = "embed:error"
-        log.warning("Job embedding deferred for %s: %s", job_id, exc)
+        if embedding:
+            saved = index_jobs(1, "", row.id)
+            state = "embed:saved" if saved else "embed:stale"
+        else:
+            parsed = extract(row.title, row.description)
+            with engine.begin() as conn:
+                saved = save_rules(conn, row, digest, parsed)
+                state = ("saved" if parsed.complete else "incomplete") if saved else "stale"
+                finish(conn, attempt, state)
+            return state
+    except (EmbeddingUnavailable, OSError, HTTPError) as exc:
+        state = "embed:error" if embedding else "provider_error"
+        cause = exc.__cause__ or exc
+        log.warning("Provider issue for %s (%s, HTTP %s)", row.id, type(cause).__name__,
+                    getattr(cause, "code", "unknown"))
+    except (ValueError, KeyError, IndexError, TypeError) as exc:
+        state = "embed:error" if embedding else "failed"
+        log.warning("Invalid response for %s (%s)", row.id, type(exc).__name__)
     with engine.begin() as conn:
-        conn.execute(update(Attempt).where(Attempt.id == attempt).values(state=state))
-    log.info("Job embedding %s: %s", state, job_id)
+        finish(conn, attempt, state)
+    return state
+
+
+def batch(embedding, requested, limit, stop, preview=False, manual=False):
+    name = "Embeddings" if embedding else "Rules"
+    if requested <= 0 or stop.is_set():
+        return Counter()
+    with engine.connect() as conn:
+        left, reason = allowance(conn, embedding, limit, now_utc())
+        if manual:
+            print(f"{name}: {reason or f'{left} attempts available today'}")
+        if not left:
+            return Counter()
+        jobs = plan(conn, embedding, min(requested, left))
+    results = Counter()
+    if manual:
+        print(f"{name}: {len(jobs)} selected")
+    for _, job_id, title in jobs:
+        if stop.is_set():
+            break
+        if preview:
+            print(f"  {title} | {job_id}")
+            continue
+        claim = reserve(job_id, embedding, limit)
+        if claim is None:
+            continue
+        state = process(claim, embedding)
+        results[state] += 1
+        if manual:
+            print(f"  {state}: {title}", flush=True)
+        else:
+            log.info("Job preparation %s: %s", state, title)
+        if state in ("provider_error", "embed:error"):
+            break
+    return results
 
 
 def run(stop: Event, daily_limit: int, embedding_limit: int):
+    """Called by the existing FastAPI lifespan in backend.main."""
     while not stop.is_set():
-        try:
-            for _ in range(2):
-                if daily_limit <= 0 or stop.is_set() or not os.getenv("GEMINI_API_KEY"):
-                    break
-                reservation = reserve(daily_limit)
-                if not reservation:
-                    break
-                attempt, row, digest = reservation
+        if os.getenv("GEMINI_API_KEY"):
+            for embedding, size, limit in ((False, 3, daily_limit), (True, 6, embedding_limit)):
                 try:
-                    parsed = extract(row.title, row.description)
-                except Exception as exc:
-                    state = "provider_error" if isinstance(exc, (HTTPError, OSError)) else "failed"
-                    with engine.begin() as conn:
-                        conn.execute(update(Attempt).where(Attempt.id == attempt).values(state=state))
-                    log.warning("Job preparation skipped %s (%s)", row.id, type(exc).__name__)
-                    break
-                with engine.begin() as conn:
-                    saved = save_rules(conn, row, digest, parsed)
-                    conn.execute(update(Attempt).where(Attempt.id == attempt).values(state="saved" if saved else "stale"))
-                log.info("Job preparation %s: %s", "saved" if saved else "superseded", row.title)
-        except Exception:
-            log.exception("Job preparation cycle failed")
-        if embedding_limit > 0 and not stop.is_set() and os.getenv("GEMINI_API_KEY"):
-            try:
-                embed_ready_job(embedding_limit)
-            except Exception:
-                log.exception("Job embedding cycle failed")
+                    batch(embedding, size, limit, stop)
+                except Exception:
+                    log.exception("Catalogue worker cycle failed (embedding=%s)", embedding)
         stop.wait(300)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--report", action="store_true", help="Count current coverage (default)")
+    mode.add_argument("--preview", action="store_true", help="Show selections without writes or API calls")
+    mode.add_argument("--run", action="store_true", help="Process a bounded batch with Gemini")
+    parser.add_argument("--rules", type=int, default=3)
+    parser.add_argument("--embeddings", type=int, default=6)
+    args = parser.parse_args()
+    if min(args.rules, args.embeddings) < 0:
+        parser.error("Use non-negative batch sizes. Zero skips that stage.")
+    if not (args.preview or args.run):
+        report()
+        return 0
+    if args.run and not os.getenv("GEMINI_API_KEY"):
+        parser.error("GEMINI_API_KEY is missing.")
+    rule_limit = int(os.getenv("JOB_PREP_DAILY_LIMIT", "10"))
+    embed_limit = int(os.getenv("JOB_EMBED_DAILY_LIMIT", str(rule_limit)))
+    stop = Event()
+    results = batch(False, args.rules, rule_limit, stop, args.preview, True)
+    # Re-plan after extraction so newly completed jobs can immediately get vectors.
+    results.update(batch(True, args.embeddings, embed_limit, stop, args.preview, True))
+    if args.run:
+        print("Attempts:", dict(results))
+        report()
+    return int(any(results[key] for key in ("failed", "provider_error", "embed:error")))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

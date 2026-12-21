@@ -1,3 +1,5 @@
+import { jobLocationHeaders } from "./session"
+
 export type ChatPreview = {
   preview_id: string
   title: string
@@ -50,7 +52,7 @@ export type Progress = {
 
 export async function learningRequest<T>(token: string, path: string, method = "GET", body?: unknown, signal?: AbortSignal): Promise<T> {
   const res = await fetch("/api" + path, {
-    method, signal, headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    method, signal, headers: { ...jobLocationHeaders(path), Authorization: "Bearer " + token, "Content-Type": "application/json" },
     body: JSON.stringify(body),
   })
   if (!res.ok) {

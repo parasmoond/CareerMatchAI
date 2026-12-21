@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import Summit from "./Summit"
+import TrailMap from "./TrailMap"
 import { duration, learningRequest, savePreview, type Plan, type Summary, type Task, type Progress, type Preview } from "./roadmaps"
 import "./Learning.css"
+
+function revealWeek(id: string) {
+  requestAnimationFrame(() => {
+    const target = document.getElementById(id)
+    target?.focus({preventScroll:true})
+    target?.scrollIntoView({block:"start", behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"})
+  })
+}
 
 export type Target = {id: string; title: string; company: string}
 type Job = Target & { location: string; preparation_status: string }
@@ -139,10 +148,11 @@ function Builder({token, target, close, select, dirty, onResume}: Pick<Props,"to
       <div className="learn-preview">
         <span className="learn-kicker">{count(preview.duration_weeks,"week")} · {count(preview.total_tasks,"task")} · {preview.total_study_hours}h</span>
         <h3>{preview.title}</h3>
+        <TrailMap preview weeks={preview.duration_weeks} tasks={preview.tasks} visit={week=>revealWeek("preview-week-"+week)}/>
         <p>{preview.description}</p>
         <Requirements plan={preview}/>
         {preview.tasks.map(t => <div key={t.week_number+"-"+t.task_order}>
-          {t.task_order === 1 && <h4>Week {t.week_number}</h4>}
+          {t.task_order === 1 && <h4 id={"preview-week-"+t.week_number} tabIndex={-1}>Week {t.week_number}</h4>}
           <details><summary>{t.title} · {duration(t.estimated_minutes)}</summary><TaskBody task={t}/></details>
         </div>)}
       </div>
@@ -275,6 +285,16 @@ function Study({initial,token,onCoach,select}: LoadProps & {initial:Plan}) {
   const [error,setError] = useState("")
   const [confirming,setConfirming] = useState(false)
   const [focus,setFocus] = useState<Task>()
+  const [reward,setReward] = useState<{week:number; done:number; total:number; id:number}>()
+  useEffect(()=>{
+    if (!reward) return
+    const timer = window.setTimeout(()=>setReward(undefined), 4200)
+    return ()=>window.clearTimeout(timer)
+  },[reward])
+  function visit(week:number) {
+    setOpen(expanded=>new Set(expanded).add(week))
+    revealWeek("study-week-"+week)
+  }
   const [open,setOpen] = useState(()=>new Set([initial.tasks.find(t=>!t.completed)?.week_number ?? 1]))
   const groups = new Map<number,Task[]>()
   for (const task of plan.tasks) {
@@ -302,6 +322,8 @@ function Study({initial,token,onCoach,select}: LoadProps & {initial:Plan}) {
       const tasks = plan.tasks.map(t=>t.id===task.id ? {...t,completed:p.completed} : t)
       setPlan({...plan, tasks, completed_tasks:p.completed_tasks,progress_percentage:p.progress_percentage,status:p.roadmap_status})
       const upcoming = tasks.find(t=>!t.completed)
+      const week = tasks.filter(t=>t.week_number===task.week_number)
+      setReward(p.completed ? {week:task.week_number,done:week.filter(t=>t.completed).length,total:week.length,id:task.id} : undefined)
       if (upcoming && next===task) setOpen(s=>new Set(s).add(upcoming.week_number))
       setFocus(undefined)
     } catch (err) { setError(explain(err)) }
@@ -319,7 +341,8 @@ function Study({initial,token,onCoach,select}: LoadProps & {initial:Plan}) {
   const alert = error && <p role="alert">{error}</p>
   const skills = [...new Set(plan.tasks.map(t=>t.skill))]
   return <>
-    <div className="learn-banner"><Summit progress={plan.progress_percentage}/><div>
+    <div className="trail-hero" id="study-map" tabIndex={-1}>
+      <div className="trail-copy">
       <span className="learn-kicker"><Icon name={finished?"flag":"compass"}/>
         {plan.status==="active" ? plan.completed_tasks ? "In progress" : "Ready to start" : plan.status}
         {plan.company && "  /  "+plan.company}</span>
@@ -330,7 +353,23 @@ function Study({initial,token,onCoach,select}: LoadProps & {initial:Plan}) {
         <div className="learn-row"><span>{plan.completed_tasks} of {plan.total_tasks} tasks complete</span><b>{plan.progress_percentage}%</b></div>
         <div className="learn-track"><i style={{width:plan.progress_percentage+"%"}}/></div>
       </div>
-    </div></div>
+      {next && <button className="trail-continue" disabled={locked} onClick={()=>{setError("");setFocus(next)}}>
+        {plan.completed_tasks ? "Continue week " : "Start week "}{next.week_number} <Icon name="arrow"/>
+      </button>}
+      {finished && <div className="trail-finish"><Icon name="flag"/> Summit reached</div>}
+      </div>
+      <TrailMap weeks={plan.duration_weeks} tasks={plan.tasks} visit={visit}/>
+    </div>
+    {reward && !active && <div className="trail-reward" key={reward.id} role="status">
+      <span aria-hidden="true">
+        <svg viewBox="0 0 42 42"><circle cx="21" cy="21" r="19" pathLength="100"
+          strokeDasharray={reward.done/reward.total*100+" 100"}/></svg>
+        <Icon name={reward.done===reward.total?"flag":"check"}/>
+      </span>
+      <b>{finished ? "Summit reached!" : reward.done===reward.total ? "Week "+reward.week+" complete!" :
+        "Week "+reward.week+" · "+reward.done+"/"+reward.total+" tasks"}</b>
+      <button onClick={()=>{setReward(undefined);revealWeek("study-map")}}>View trail</button>
+    </div>}
     {error && !active && !confirming && <div className="learn-warning">{alert}<button className="lp-quiet" onClick={()=>setError("")}>Dismiss</button></div>}
     <div className="learn-grid">
       <div className="learn-weeks">
@@ -342,7 +381,7 @@ function Study({initial,token,onCoach,select}: LoadProps & {initial:Plan}) {
           const complete = done===tasks.length
           const current = next?.week_number===week
           return <section className="learn-week" key={week} data-current={current}>
-            <button className="learn-week-toggle" aria-expanded={open.has(week)} onClick={()=>{
+            <button id={"study-week-"+week} className="learn-week-toggle" aria-expanded={open.has(week)} onClick={()=>{
               const expanded = new Set(open)
               if (!expanded.delete(week)) expanded.add(week)
               setOpen(expanded)

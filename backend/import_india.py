@@ -1,4 +1,5 @@
-"""Import publicly listed India openings from employer Ashby and Greenhouse boards."""
+"""Refresh India employer feeds, or search LinkedIn and Naukri with --query."""
+import argparse
 import json
 import re
 import sys
@@ -97,7 +98,25 @@ def refresh(board, company):
     print(f"{company}: {len(records)} active India listings from {len(postings)} board postings.")
 
 
-if __name__ == "__main__":
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--query", type=str.strip, help="Search job boards instead of refreshing employer feeds")
+    parser.add_argument("--location", type=str.strip, help="Indian city, e.g. Pune (default: all India)")
+    parser.add_argument("--board", choices=("linkedin", "naukri", "both"), help="Default: both")
+    parser.add_argument("--limit", type=int, help="Results requested per board, 1-50 (default: 10)")
+    parser.add_argument("--preview", action="store_true", help="Show board results without saving them")
+    args = parser.parse_args()
+    if args.query is not None:
+        if not args.query or len(args.query) > 160:
+            parser.error("--query needs 1-160 characters")
+        if args.limit is not None and not 1 <= args.limit <= 50:
+            parser.error("--limit must be between 1 and 50 per board")
+        from backend.import_boards import search_boards
+        return search_boards(args.query, args.location or "", args.board or "both",
+                             args.limit or 10, args.preview)
+    if args.preview or args.board or args.location is not None or args.limit is not None:
+        parser.error("Board options require --query")
+
     failures = 0
     for board, company in (BOARDS | GREENHOUSE).items():
         try:
@@ -105,4 +124,8 @@ if __name__ == "__main__":
         except Exception as exc:
             print(f"{company}: refresh failed ({type(exc).__name__}: {exc}).", file=sys.stderr)
             failures += 1
-    sys.exit(bool(failures))
+    return int(bool(failures))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

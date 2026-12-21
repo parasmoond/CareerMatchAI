@@ -7,13 +7,15 @@ export default function WinterCorners() {
   useEffect(() => {
     const layer = corners.current
     if (!layer) return
-    const unmount = mountSnowBanks(layer)
+    const snow = mountSnowBanks(layer)
     const motion = matchMedia("(prefers-reduced-motion: reduce)")
     let stop: (() => void) | undefined
     function sync() {
-      const enabled = document.documentElement.dataset.theme === "winter" && !motion.matches && !document.hidden
-      if (enabled && !stop && layer) stop = enableSnowBrush(layer)
+      const interactive = document.documentElement.dataset.theme === "winter" && !motion.matches
+      const enabled = interactive && !document.hidden
+      if (enabled && !stop && layer) stop = enableSnowBrush(layer, snow)
       if (!enabled && stop) { stop(); stop = undefined }
+      if (!interactive) snow.reset()
     }
     const observer = new MutationObserver(sync)
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] })
@@ -21,7 +23,7 @@ export default function WinterCorners() {
     document.addEventListener("visibilitychange", sync)
     sync()
     return () => {
-      unmount()
+      snow.stop()
       observer.disconnect()
       motion.removeEventListener("change", sync)
       document.removeEventListener("visibilitychange", sync)

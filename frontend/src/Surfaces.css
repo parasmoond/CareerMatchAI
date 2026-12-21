@@ -24,44 +24,8 @@
   --surface-shadow:0 9px 28px -16px #244d7666;
 }
 
-html[data-theme] :is(.workspace .opening-card,.workspace .job-directory form,.workspace > div > .card:not(.job-directory),
-  .workspace .opening-placeholder,.auth-shell .email-card) {
-  background:radial-gradient(ellipse 55% 110% at 102% 115%,var(--tint),transparent),var(--surface);
-  box-shadow:inset 0 1px 0 #ffffff32,var(--surface-shadow);
-  border-color:var(--edge);
-}
-html[data-theme] .workspace .opening-card {
-  isolation:isolate; border-radius:20px;
-  transition:border-color .35s,box-shadow .35s;
-}
-.workspace .opening-card::before {
-  content:""; position:absolute; inset:0; border-radius:inherit; z-index:-1; pointer-events:none;
-  background:repeating-radial-gradient(ellipse 300px 145px at 104% 145%,
-    transparent 0 11px, var(--contour) 11.7px 12.3px, transparent 13px 18px);
-  mask-image:radial-gradient(ellipse 320px 144px at right bottom,black,transparent);
-  opacity:.28;
-}
-html[data-theme] .workspace .opening-card:is(:hover,:focus-within) {
-  border-color:var(--contour);
-  box-shadow:0 9px 25px -15px var(--contour),inset 0 1px #ffffff38;
-}
-html[data-theme] .workspace .opening-card .opening-employer span {
-  background:var(--inner); color:var(--accent); box-shadow:0 1px 3px #112b3917;
-  border:1px solid var(--edge); width:35px; height:35px; flex-shrink:0;
-}
-html[data-theme] .workspace :is(.saved-actions,.search-options,.job-comparison th,.job-comparison td) {border-color:var(--edge)}
-html[data-theme] .workspace :is(.opening-card details,.job-directory details,.card details:not(.search-options)) {
-  background:var(--inner); border-color:var(--edge);
-}
-html[data-theme] .workspace .opening-card > a {
-  color:var(--accent); font-size:.86rem; text-decoration:none;
-  padding:7px 0; margin-top:0;
-}
-.opening-card > a::after {content:" ↗"}
-html[data-theme] .workspace .opening-card > a:hover {text-decoration:underline}
-@media(min-width:901px) {
-  .workspace .opening-card {padding-right:200px}
-}
+html[data-theme] .workspace :is(.saved-actions,.job-comparison th,.job-comparison td) {border-color:var(--edge)}
+html[data-theme] .workspace .card details {background:var(--inner);border-color:var(--edge)}
 
 /* The animated layer is only a border. It never covers a label or intercepts clicks. */
 @property --prism-angle {syntax:"<angle>"; inherits:false; initial-value:0deg}

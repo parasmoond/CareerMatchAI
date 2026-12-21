@@ -1,0 +1,26 @@
+.pref-review {
+  border:1px solid var(--edge);border-radius:19px;max-width:660px;
+  background:radial-gradient(ellipse at 100% 0,var(--glow-a),transparent 72%),var(--surface);
+  box-shadow:var(--surface-shadow);padding:clamp(15px,3cqw,26px);margin:14px 0;
+  color:var(--ink);display:grid;gap:15px;overflow-wrap:anywhere;
+}
+.pref-review :is(p,h3) {margin:0}
+.pref-review h3 {font-size:1.12rem;letter-spacing:-.03em}
+.pref-values {display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;margin-top:10px}
+.pref-values div {
+  min-width:0;background:var(--inner);border:1px solid var(--edge);padding:14px;
+  border-radius:14px;align-self:stretch;font-weight:600
+}
+.pref-values div:last-child {border-color:var(--accent);color:var(--accent)}
+.pref-values small {color:var(--soft-ink);font-size:.77rem;font-weight:500;margin-bottom:4px}
+.pref-values span {color:var(--accent);font-size:1.4rem}
+.pref-actions {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pref-actions strong {color:var(--accent)}
+.pref-actions button {font-size:.9rem;border-radius:24px;padding:10px 17px}
+@container conversation (max-width:510px) {
+  .pref-values {grid-template-columns:minmax(0,1fr);gap:5px}
+  .pref-values span {transform:rotate(90deg);justify-self:center;line-height:1}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .pref-review {animation:surface-arrive .7s ease-out}
+}

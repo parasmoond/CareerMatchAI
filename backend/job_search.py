@@ -14,6 +14,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from backend.database import engine
 from backend.eligibility import preparation_status
+from backend.job_location import Locality, location_filter
 from backend.models import Job, JobEmbedding
 
 
@@ -94,7 +95,7 @@ def active_filters(location: str = "", employment_type: str = "", company: str =
             func.trim(Job.company).istartswith(company.strip(), autoescape=True)
         )
     if location.strip():
-        conditions.append(Job.location.icontains(location.strip(), autoescape=True))
+        conditions.append(location_filter(location))
     if employment_type.strip():
         conditions.append(employment_filter(employment_type))
     return conditions
@@ -193,29 +194,34 @@ def index_jobs(limit: int, title: str, job_id: str | None = None, *,
     return saved
 
 
-def ranked_ids(query: str, location: str, employment_type: str, mode: str, company: str = ""):
+def ranked_ids(query: str, location: str, employment_type: str, mode: str, company: str = "",
+               *, nearby: Locality = Locality()):
     query = " ".join(query.split())
     filters = active_filters(location, employment_type, company)
     vector = query_embedding(query)
     distance = JobEmbedding.embedding.cosine_distance(vector)
 
+    tier = nearby.tier().label("location_tier")
     semantic = (
-        select(Job.id)
+        select(Job.id, tier)
         .join(JobEmbedding, JobEmbedding.job_id == Job.id)
         .where(*filters, current_embedding())
-        .order_by(distance, Job.id)
+        # Apply locality before the pool limit so a globally crowded result
+        # set cannot exclude every local posting before ranking starts.
+        .order_by(*nearby.order(), distance, Job.id)
         .limit(POOL_SIZE)
     )
 
     with engine.connect() as connection:
-        semantic_ids = list(connection.scalars(semantic))
+        tiers = dict(connection.execute(semantic).all())
+        semantic_ids = list(tiers)
         if mode == "semantic":
             return semantic_ids
 
         # Preserve literal searches such as C++ while using full-text ranking
         # to reward matches in titles and company names.
         words = list(dict.fromkeys(query.split()))
-        lexical = select(Job.id).where(*filters)
+        lexical = select(Job.id, tier).where(*filters)
         for word in words:
             lexical = lexical.where(
                 or_(
@@ -232,16 +238,18 @@ def ranked_ids(query: str, location: str, employment_type: str, mode: str, compa
             3 * func.ts_rank_cd(title_vector, text_query)
             + func.ts_rank_cd(body_vector, text_query)
         )
-        keyword_ids = list(connection.scalars(
-            lexical.order_by(relevance.desc(), Job.id).limit(POOL_SIZE)
-        ))
+        keyword_rows = connection.execute(
+            lexical.order_by(*nearby.order(), relevance.desc(), Job.id).limit(POOL_SIZE)
+        ).all()
+        tiers.update(keyword_rows)
+        keyword_ids = [row[0] for row in keyword_rows]
 
     scores = defaultdict(float)
     for ranking in (keyword_ids, semantic_ids):
         for position, job_id in enumerate(ranking, start=1):
             scores[job_id] += 1 / (RRF_K + position)
 
-    return sorted(scores, key=lambda job_id: (-scores[job_id], job_id))
+    return sorted(scores, key=lambda job_id: (tiers[job_id], -scores[job_id], job_id))
 
 
 if __name__ == "__main__":

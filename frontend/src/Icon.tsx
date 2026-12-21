@@ -1,0 +1,41 @@
+const paths = {
+  refresh: "M20 10a8 8 0 0 0-14-3L3 10m0-6v6h6m-5 4a8 8 0 0 0 14 3l3-3m0 6v-6h-6",
+  compare: "M4 5h5v14H4zM15 5h5v14h-5zM12 2v20",
+  edit: "m14 6 4 4m-15 11 5-1L21 7l-4-4L4 16z",
+  person: "M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0",
+  award: "M19 9a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-11 6-1 7 5-3 5 3-1-7",
+  study: "m2 9 10-5 10 5-10 5zM6 11v6q6 5 12 0v-6m4-2v8",
+  plus: "M5 12h14M12 5v14",
+  search: "M17.25 10.5a6.75 6.75 0 1 1-13.5 0 6.75 6.75 0 0 1 13.5 0ZM16 16l5 5",
+  match: "M21 12a9 9 0 1 1-9-9m5 9a5 5 0 1 1-5-5m0 5 9-9m-4 0h4v4",
+  bookmark: "M6 3.5h12a1 1 0 0 1 1 1V21l-7-4.6L5 21V4.5a1 1 0 0 1 1-1Z",
+  book: "M2 5q5-2 10 1 5-3 10-1v14q-5-2-10 1-5-3-10-1zM12 6v14",
+  spark: "M10 3q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9ZM19 2v6m-3-3h6M19 16v4m-2-2h4",
+  file: "M5 2.5h9l5 5V21H5zM14 3v5h5M9 12h6m-6 4h4",
+  exit: "M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5",
+  pin: "M19.5 10c0 5.2-7.5 12-7.5 12S4.5 15.2 4.5 10a7.5 7.5 0 0 1 15 0Zm-5 0a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z",
+  sliders: "M3 7h3m4 0h11M3 17h11m4 0h3M10 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm8 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z",
+  launch: "M5 19 19 5M7 5h12v12",
+  right: "M4 12h16m-6-6 6 6-6 6",
+  left: "M20 12H4m6 6-6-6 6-6",
+  work: "M3 7h18v13H3zM9 7V4h6v3M3 11q9 4 18 0M12 12v3",
+  office: "M3 21h18M5 21V3h10v18m0-12h4v12M8.5 7h3m-3 4h3m-3 4h3",
+  grid: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+  list: "M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12",
+  sun: "M16.5 12a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5",
+  moon: "M20.9 13.2A9 9 0 0 1 10.8 3.1a9 9 0 1 0 10.1 10.1Z",
+  winter: "M12 2v20m-3-18 3 3 3-3M9 20l3-3 3 3M3 7l18 10M3 17 21 7M3 10l4-1-1-4m15 9-4 1 1 4M3 14l4 1-1 4M21 10l-4-1 1-4",
+  mail: "M3 5h18v14H3zM3 6l9 7 9-7",
+  eye: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
+  hidden: "m3 3 18 18M9 5.5A9 9 0 0 1 12 5c6.4 0 10 7 10 7a19 19 0 0 1-3 4m-3.5 2.4a9.5 9.5 0 0 1-3.5.6C5.6 19 2 12 2 12a19 19 0 0 1 3.6-4.5M10 10a3 3 0 0 0 4 4",
+  enter: "M13 4h6a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6M3 12h13m-5-5 5 5-5 5",
+  lock: "M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3",
+  upload: "M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5",
+  check: "m4 12 5 5L20 6",
+  close: "M6 6l12 12M6 18 18 6",
+}
+
+export default function Icon({name, size = 18}: {name: keyof typeof paths; size?: number}) {
+  return <svg className="ui-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]}/></svg>
+}

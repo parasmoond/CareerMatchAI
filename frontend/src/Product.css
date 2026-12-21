@@ -1,0 +1,122 @@
+/* Shared palette for the workspace, reports, and account pages. */
+:root[data-theme] {
+  --sans: "Plus Jakarta Sans Variable","Segoe UI",sans-serif;
+  --edge: #dbe5e3; --line:var(--edge); --accent:#116452; --ink:#142e32; --pine:#116452;
+  --soft-ink:#526a6b; --muted:var(--soft-ink); --surface:#fdfefd; --inner:#f3f8f6;
+  --raised:#e5f3ed; --field:#fbfdfc; --canvas:#f3f6f6;
+  --depth:0 2px 4px #102e3404,0 6px 18px #102e3404;
+  --strong:#0d433b;
+}
+:root[data-theme=dark] {
+  --edge:#30444b; --ink:#eef6f4; --soft-ink:#abc1c5; --surface:#162930; --inner:#1c333b;
+  --accent:#92eac7; --pine:#226958; --field:#12242b; --canvas:#0e1e25; --raised:#213d42;
+  --strong:#aeefd6; --depth:0 4px 18px #03101230;
+}
+:root[data-theme=winter] {
+  --edge:#bcd3e3; --ink:#132f47; --soft-ink:#43627c; --surface:#f4faffee; --inner:#e7f2fc;
+  --accent:#265f8d; --pine:#23557c; --field:#f8fcff; --raised:#daeaf8; --strong:#183e69;
+}
+html[data-theme] body {font:500 15px/1.5 var(--sans);color:var(--ink);-webkit-font-smoothing:antialiased}
+html:not([data-theme=winter]) body:has(.workspace) {background:var(--canvas)}
+html[data-theme] .workspace .card:not(.job-directory),html[data-theme] .workspace .opening-card,
+html[data-theme] .workspace .opening-placeholder, .workspace .learn-panel {
+  background:var(--surface);border:1px solid var(--edge);box-shadow:var(--depth);border-radius:16px
+}
+html[data-theme] .workspace :is(.card,.chat-shell,.opening-card) {color:var(--ink)}
+.workspace .card {min-width:0}
+.workspace :is(input,select,textarea),.auth-shell input {font-weight:500}
+.workspace :is(label,legend) {color:var(--ink)}
+.workspace :is(small,p,dt,dd) {overflow-wrap:anywhere}
+.workspace button {line-height:1.4}
+.workspace input[type=checkbox] {accent-color:var(--pine)}
+.workspace > .notice:not(:empty),.workspace > .activity {
+  width:fit-content;max-width:min(88%,580px);position:fixed;inset:auto 4vw 24px auto;
+  z-index:12; color:var(--ink);background:var(--surface); border:1px solid var(--edge);
+  box-shadow:0 6px 26px #0e252727; font-size:.84rem; pointer-events:none; margin:0;
+}
+.workspace :is(.saved-toolbar h1,.matches-page h1,.resume-page h1,.learn-title h1) {
+  font:720 clamp(1.7rem,2.5vw,2.35rem)/1.2 var(--sans);letter-spacing:-.046em;margin:0
+}
+.workspace :is(.matches-page,.resume-page) {max-width:1050px;margin:auto}
+html[data-theme] .workspace .matches-page > .card:has(#matches-heading) {
+  background:transparent;border:0;box-shadow:none;margin:0;padding:0;grid-template-columns:minmax(0,1fr);gap:15px
+}
+.match-toolbar,.empty-library button,.resume-page h2,.results-pages button {display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.match-toolbar button,.saved-toolbar button {font-size:.88rem}
+.workspace .matches-page section > p {font-size:.86rem;color:var(--soft-ink);margin:0}
+.matches-page section > details {margin:6px 0}
+.resume-page h2 {font-size:1.25rem}
+.resume-page input[type=file] {padding:20px;background:var(--inner);border:1px dashed var(--contour);cursor:pointer}
+.resume-page input::file-selector-button {background:var(--surface);border:1px solid var(--edge);padding:10px 15px;margin-right:12px;border-radius:9px;color:var(--accent);cursor:pointer;font-weight:650}
+.resume-page .card:has(fieldset) fieldset {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px}
+.resume-page fieldset > :is(small,button,label:last-of-type) {grid-column:1/-1}
+.resume-page fieldset label:has(textarea) {grid-column:1/-1}
+.resume-page textarea {line-height:1.6}
+.resume-page fieldset button {justify-self:start;margin:0}
+.empty-library {text-align:center; padding:clamp(30px,6vw,75px) 22px; background:var(--surface);border:1px solid var(--edge);border-radius:18px}
+.empty-library > svg {color:var(--accent);margin-bottom:14px}
+.empty-library :is(h3,h2) {font-size:1.3rem;letter-spacing:-.03em;margin:0}
+.empty-library p {color:var(--soft-ink);max-width:46ch;margin:10px auto 22px}
+.empty-library button {margin:auto}
+.workspace .chat-shell {border-color:var(--edge)}
+html[data-theme] .workspace .chat-heading {background:var(--surface);border-color:var(--edge)}
+.workspace .chat-heading h1 {font:700 1.12rem/1.3 var(--sans)}
+.workspace .chat-welcome h2 {font:680 clamp(1.7rem,3.4vw,3.25rem)/1.15 var(--sans);letter-spacing:-.055em}
+.workspace .chat-welcome h2 em {font:italic 1.1em Georgia,serif}
+.workspace .chat-welcome .assistant-mark {width:clamp(56px,11vh,94px)}
+.workspace .chat-prompts button {border-radius:14px;font-size:.86rem}
+.workspace .chat-shell :is(.chat-prompts button,.secondary)::after,.workspace .assistant-link::after {opacity:.38;--prism-width:1px}
+.workspace .assistant-link:not(:hover,[aria-current])::after {opacity:.25}
+.workspace .chat-shell .chat-history {line-height:1.65}
+.workspace .chat-composer {--prism-width:1.5px}
+.workspace .chat-shell .job-tools button::after {content:none}
+.workspace .learn-panel {border-color:var(--edge)}
+.workspace .learn-empty h3 {letter-spacing:-.035em}
+.workspace .learn-banner {border-radius:18px}
+@media(max-width:600px) {
+  .resume-page .card:has(fieldset) fieldset {grid-template-columns:100%}
+  .workspace :is(input,select,textarea):not(.appearance-select) {font-size:16px}
+  .workspace .chat-heading h1 {font-size:.95rem}
+  .workspace .chat-welcome .assistant-mark {width:60px}
+  .workspace .chat-welcome h2 {font-size:1.7rem}
+  .workspace .chat-prompts button {font-size:.8rem}
+  .workspace .chat-composer textarea {font-size:16px}
+}
+@media(prefers-reduced-motion:reduce) {
+  .workspace *, .workspace *::after,.auth-shell *, .auth-shell *::after {animation:none!important;transition:none!important}
+}
+
+.workspace header .appearance {color:#d3e3e1}
+.workspace .alignment-meter small {display:inline;color:inherit}
+.nav-short {display:none}
+@media(max-width:780px) {
+  .workspace header .workspace-nav {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:2px;overflow:visible}
+  .workspace header .workspace-nav button {width:100%;display:flex;flex-direction:column;justify-content:center;padding:7px 0;gap:5px;font-size:clamp(.56rem,2.65vw,.72rem);line-height:1.3}
+  .nav-label {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .nav-short {display:block}
+  .workspace > header {padding-inline:12px}
+}
+
+/* Matching, comparison and preferences */
+.saved-directory > p {margin:0;color:var(--soft-ink);font-size:.9rem}
+.match-start,.match-empty {padding:clamp(24px,4vw,52px);border:1px solid var(--edge);border-radius:18px;
+  background:radial-gradient(ellipse at 100% 0,var(--raised),transparent 70%),var(--surface)}
+.match-start > svg {color:var(--accent);margin-bottom:14px}
+.match-start p,.match-empty p {max-width:60ch;color:var(--soft-ink);line-height:1.7;margin:12px 0 24px}
+.match-toolbar button {display:inline-flex;align-items:center;gap:8px}
+.match-toolbar button[aria-pressed=false] {color:var(--soft-ink);background:var(--surface);box-shadow:inset 0 0 0 1px var(--edge)}
+.match-toolbar .match-refresh {margin-left:auto;background:transparent;color:var(--accent)}
+.match-toolbar button span {font-weight:680;opacity:.85}
+.workspace details.preferences-panel summary {justify-content:flex-start;padding:16px;gap:10px}
+.preferences-panel summary span {font-weight:550;font-size:.8rem;color:var(--soft-ink)}
+.preferences-panel summary::after {margin-left:auto!important}
+.preferences-panel fieldset {display:flex;flex-wrap:wrap;gap:8px}
+.preferences-panel fieldset label {margin:0;background:var(--inner);padding:6px 12px;border-radius:9px;text-transform:capitalize}
+.preferences-panel fieldset legend {font-size:.86rem;letter-spacing:0;margin-bottom:8px}
+.preferences-panel input[type=checkbox] {width:auto;margin-right:6px}
+.resume-warning {color:var(--soft-ink)}
+@media(max-width:600px) {
+  .match-toolbar button {padding:10px;font-size:.8rem}
+  .match-toolbar .match-refresh {margin:0}
+  .preferences-panel summary span {display:none}
+}

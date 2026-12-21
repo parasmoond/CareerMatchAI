@@ -1,3 +1,6 @@
+import AuthScenery from "./AuthScenery"
+import { EmailField, PasswordField } from "./AuthFields"
+import Icon from "./Icon"
 import ThemeSwitch from "./ThemeSwitch"
 import { useState } from "react"
 import type { FormEvent } from "react"
@@ -54,9 +57,10 @@ export default function PasswordRecovery({ mode, token }: Props) {
 
   return (
     <main className="auth-shell">
-      <header><strong className="brand"><i aria-hidden="true" />CareerMatchAI</strong><ThemeSwitch /></header>
+      <header><a href="/" className="brand"><i aria-hidden="true" />CareerMatchAI</a><ThemeSwitch /></header>
+      <AuthScenery />
       <section className="card login email-card recovery-card">
-        <img className="auth-emblem" src="/favicon.svg" alt="" />
+        <div className="auth-symbol"><Icon name={done ? "check" : "lock"} size={26}/></div>
         <h1>{done ? (resetting ? "Password updated" : "Check your inbox") : resetting ? "Choose a new password" : "Forgot password?"}</h1>
 
         {!done && (!resetting || token) && <p className="auth-intro">{resetting
@@ -68,31 +72,21 @@ export default function PasswordRecovery({ mode, token }: Props) {
           <form onSubmit={submit}>
             {resetting ? (
               <>
-                <label>
-                  New password (15–128 characters)
-                  <input name="password" type="password" autoComplete="new-password"
-                    minLength={15} maxLength={128} required />
-                </label>
-                <label>
-                  Confirm new password
-                  <input name="confirm" type="password" autoComplete="new-password"
-                    minLength={15} maxLength={128} required />
-                </label>
+                <PasswordField />
+                <PasswordField confirm />
               </>
             ) : (
-              <label>
-                Registered email
-                <input name="email" type="email" autoComplete="email" required />
-              </label>
+              <EmailField />
             )}
             <button className="auth-submit" disabled={busy} type="submit">
               {busy ? "Please wait…" : resetting ? "Update password" : "Email me a reset link"}
+              {!busy && <Icon name="right" size={19}/>}
             </button>
           </form>
         )}
 
         {message && <p className="notice" role="status">{message}</p>}
-        <a className="return-link" href="/">Back to sign in</a>
+        <a className="return-link" href="/login"><Icon name="left" size={16}/>Back to sign in</a>
       </section>
     </main>
   )

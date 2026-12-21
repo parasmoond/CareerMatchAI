@@ -1,0 +1,2 @@
+# Optional, for the LinkedIn/Naukri search importer only.
+python-jobspy==1.5.0

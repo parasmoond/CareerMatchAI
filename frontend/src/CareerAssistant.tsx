@@ -1,4 +1,6 @@
 import OpeningCard from "./OpeningCard"
+import { jobLocationHeaders } from "./session"
+import "./PreferenceCard.css"
 import { savePreview, type ChatPreview } from "./roadmaps"
 import { lazy, Suspense, useEffect, useImperativeHandle, useRef, useState } from "react"
 import type { FormEvent, Ref } from "react"
@@ -27,9 +29,36 @@ type Opening = {
   apply_url: string | null
 }
 
+type Field = "roles" | "levels" | "preferred_location"
+type Fields = Partial<Record<Field, string[] | string | null>>
 type PreferenceProposal = {
-  target_role?: string | null
-  preferred_location?: string | null
+  request: {action: string; value: string | null}
+  before: Fields
+  after: Fields
+  version: string
+}
+
+const fieldNames = {roles: "Target roles", levels: "Seniority", preferred_location: "Preferred location"}
+const levelNames: Record<string, string> = {intern:"Intern", entry:"Entry level", mid:"Mid-level", senior:"Senior", lead:"Lead"}
+function displayValue(key: Field, value: Fields[Field]) {
+  if (Array.isArray(value)) {
+    if (!value.length) return key === "levels" ? "Any level" : "No roles selected"
+    return value.map(v => key === "levels" ? levelNames[v] ?? v : v).join(", ")
+  }
+  return value || "Any location"
+}
+
+function PreferenceDiff({change}: {change: PreferenceProposal}) {
+  return <div className="pref-diff">
+    {(Object.keys(change.after) as Field[]).map(key => <div key={key}>
+      <h3>{fieldNames[key]}</h3>
+      <div className="pref-values">
+        <div><small>Current</small>{displayValue(key,change.before[key])}</div>
+        <span aria-hidden="true">→</span>
+        <div><small>Proposed</small>{displayValue(key,change.after[key])}</div>
+      </div>
+    </div>)}
+  </div>
 }
 
 type SearchResult = {
@@ -53,7 +82,7 @@ type Turn = {
   message: string
   requestMessage?: string
   result: SearchResult
-  decision?: "saved" | "cancelled"
+  decision?: "saved" | "cancelled" | "stale"
 }
 
 const prompts = [
@@ -78,14 +107,16 @@ function AssistantMark() {
   </svg>
 }
 
+class StalePreference extends Error {}
 async function request<T>(path: string, token: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(`/api${path}`, {
     ...options,
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    headers: { ...jobLocationHeaders(path), Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
   })
   if (!response.ok) {
     const body = await response.json().catch(() => null)
     if (response.status === 401) throw new Error("Your session expired. Sign in again.")
+    if (response.status === 409 && path === "/profile/preferences/confirm") throw new StalePreference()
     throw new Error(typeof body?.detail === "string" ? body.detail : `Request failed (${response.status}).`)
   }
   return response.json()
@@ -97,7 +128,16 @@ export type AssistantHandle = {
   coach: (id: number, title: string, question: string) => boolean
 }
 
-export default function CareerAssistant({ token, ref, onOpen }: { token: string; ref?: Ref<AssistantHandle>; onOpen: (id: number) => void }) {
+type ChatProps = {
+  token: string
+  ref?: Ref<AssistantHandle>
+  onOpen: (id: number) => void
+  onPreferencesChanged: () => void
+  showMatches: () => void
+  preferenceDraft: boolean
+  profileBusy: boolean
+}
+export default function CareerAssistant({ token, ref, onOpen, onPreferencesChanged, showMatches, preferenceDraft, profileBusy }: ChatProps) {
   const [message, setMessage] = useState("")
   const [selectedJob, setSelectedJob] = useState<SelectedJob | null>(null)
   const [selectedPlan, setSelectedPlan] = useState<{id: number; title: string} | null>(null)
@@ -109,18 +149,18 @@ export default function CareerAssistant({ token, ref, onOpen }: { token: string;
   const [saved, setSaved] = useState<SearchFilters | null>(null)
   const [loadingSaved, setLoadingSaved] = useState(true)
   const [notice, setNotice] = useState("")
-  const lastSearch = [...turns].reverse().find(({ result }) =>
+  const lastSearch = [...turns].reverse().find(({ result, decision }) =>
+  decision === "saved" ||
   result.intent === "search" ||
   result.intent === "recommend" ||
   result.intent === undefined
 )
-  const latest = lastSearch?.result.filters
+  const latest = lastSearch?.decision === "saved" ? undefined : lastSearch?.result.filters
   const [freshSearch, setFreshSearch] = useState(false)
   const context = latest ?? (freshSearch ? null : saved)
 
   useEffect(() => {
     const controller = new AbortController()
-    setLoadingSaved(true)
     request<SearchFilters | null>("/assistant/saved-search", token, { signal: controller.signal })
       .then(value => { if (!controller.signal.aborted) setSaved(value) })
       .catch(err => { if (!controller.signal.aborted) setError(err.message) })
@@ -181,9 +221,10 @@ const result = await request<SearchResult>("/assistant/chat", token, {
 
       const summary = [
         turn.savedPlan ? `Saved roadmap ID: ${turn.savedPlan}` : previous.roadmap_preview && `Temporary preview ID: ${previous.roadmap_preview.preview_id}`,
+        previous.proposal && (turn.decision === "saved"
+          ? `Confirmed preference change: ${JSON.stringify(previous.proposal.after)}`
+          : "Preference proposal closed without saving."),
         previous.answer,
-        previous.proposal && `Proposed preferences: ${JSON.stringify(previous.proposal)}`,
-        turn.decision && `Candidate decision: ${turn.decision}`,
         openings.length > 0 && openings.map(
           (job, index) => `${index + 1}. ${job.title} at ${job.company}`
         ).join("\n"),
@@ -226,21 +267,26 @@ const result = await request<SearchResult>("/assistant/chat", token, {
     }
   }
 
-  function markDecision(index: number, decision: "saved" | "cancelled") {
+  function markDecision(index: number, decision: "saved" | "cancelled" | "stale") {
     setTurns(history => history.map((turn, i) => i === index ? { ...turn, decision } : turn))
   }
 
   async function savePreferences(index: number, proposal: PreferenceProposal) {
-    if (busy || index !== turns.length - 1 || turns[index].decision) return
-    const changes: PreferenceProposal = {}
-    if (proposal.target_role) changes.target_role = proposal.target_role
-    if (proposal.preferred_location) changes.preferred_location = proposal.preferred_location
+    if (busy || preferenceDraft || profileBusy || index !== turns.length - 1 || turns[index].decision) return
     setBusy(true)
     setError("")
+    setNotice("")
     try {
-      await request("/profile/preferences", token, { method: "PATCH", body: JSON.stringify(changes) })
+      await request("/profile/preferences/confirm", token, { method: "POST", body: JSON.stringify(proposal) })
+      if (token !== sessionStorage.getItem("careermatchai.access_token")) return
       markDecision(index, "saved")
+      setFreshSearch(true)
+      onPreferencesChanged()
     } catch (err) {
+      if (err instanceof StalePreference) {
+        markDecision(index, "stale")
+        return
+      }
       setError(err instanceof Error ? err.message : "Could not save preferences.")
     } finally {
       setBusy(false)
@@ -347,17 +393,22 @@ const result = await request<SearchResult>("/assistant/chat", token, {
         <article className="chat-turn" key={index}>
           <p className="chat-question"><span className="auth-sr">You: </span>{question}</p>
           <Answer text={result.answer} />
-          <h3>Save these matching preferences?</h3>
-          <ul>
-            {result.proposal.target_role && <li>Replace your selected roles with <strong>{result.proposal.target_role}</strong>.</li>}
-            {result.proposal.preferred_location && <li>Set your preferred location to <strong>{result.proposal.preferred_location}</strong>.</li>}
-          </ul>
-          {decision === "saved" ? <p role="status">Preferences saved. Refresh My matches to use them.</p>
-            : decision === "cancelled" || index !== turns.length - 1 ? <p>Proposal closed.</p>
-            : <div className="saved-actions">
-                <button type="button" disabled={busy} onClick={() => savePreferences(index, result.proposal!)}>Save preferences</button>
-                <button type="button" disabled={busy} className="secondary" onClick={() => { setError(""); markDecision(index, "cancelled") }}>Cancel</button>
-              </div>}
+          <section className="pref-review" aria-label="Matching preference change">
+            <div className="learn-kicker">My matches · {result.proposal.request.action.replaceAll("_"," ")}</div>
+            <PreferenceDiff change={result.proposal} />
+            {decision === "saved" ? <div className="pref-actions"><strong role="status">✓ Preferences saved</strong>
+              <button className="secondary" onClick={showMatches}>View my matches →</button></div>
+              : decision === "stale" ? <p role="status">Your preferences changed elsewhere. Ask again to review the latest values.</p>
+              : decision === "cancelled" || index !== turns.length-1 ? <p role="status">Closed without saving.</p>
+              : <>
+                {preferenceDraft && <p>You have unsaved edits. Save or discard them in My matches first.</p>}
+                <div className="pref-actions">
+                  {preferenceDraft ? <button onClick={showMatches}>Review edits</button> :
+                    <button disabled={busy || profileBusy} onClick={() => savePreferences(index, result.proposal!)}>Confirm change</button>}
+                  <button disabled={busy} className="secondary" onClick={()=>{setError("");markDecision(index,"cancelled")}}>Cancel</button>
+                </div>
+              </>}
+          </section>
         </article>
       ) : (
         <article className="chat-turn" key={index}>

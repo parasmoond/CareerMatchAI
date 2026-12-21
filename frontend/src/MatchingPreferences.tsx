@@ -1,25 +1,8 @@
 import { useEffect, useState } from "react"
 import type { FormEvent } from "react"
 
-export type Preferences = {
-  roles: string[]
-  levels: string[]
-  experience_months: Record<string, number>
-  completed_degrees: Record<string, string>
-  studying_degrees: Record<string, string>
-  languages: Record<string, string>
-  confirmations: Record<string, boolean>
-}
-
-export async function preferencesRequest(token: string, values?: Preferences): Promise<Preferences> {
-  const response = await fetch("/api/profile/matching", {
-    method: values ? "PUT" : "GET",
-    headers: {Authorization: `Bearer ${token}`, "Content-Type": "application/json"},
-    body: values ? JSON.stringify(values) : undefined,
-  })
-  if (!response.ok) throw new Error(`Could not access matching preferences (HTTP ${response.status}).`)
-  return response.json()
-}
+import { preferencesRequest, type Preferences } from "./preferences"
+import Icon from "./Icon"
 
 const factFields = [
   ["experience_months", "Professional experience in months", "any=12, backend=6"],
@@ -28,12 +11,21 @@ const factFields = [
   ["languages", "Confirmed languages and proficiency", "French=B2, English=fluent"],
 ] as const
 
-export default function MatchingPreferences({token, onSaved}: {token: string; onSaved: () => void}) {
+export default function MatchingPreferences({token, onSaved, onDraft, dirty}: {
+  token: string; onSaved: () => void; onDraft: (dirty:boolean) => void; dirty:boolean
+}) {
+  const [location, setLocation] = useState<string>()
   const [prefs, setPrefs] = useState<Preferences | null>(null)
   const [message, setMessage] = useState("")
   const [saving, setSaving] = useState(false)
   useEffect(() => {
     let current = true
+    fetch("/api/assistant/preferences", {headers:{Authorization:"Bearer "+token}})
+      .then(async response => {
+        if (!response.ok) return
+        const data = await response.json()
+        if (current) setLocation(data.preferred_location || "Any location")
+      }).catch(()=>{ if (current) setLocation(undefined) })
     preferencesRequest(token).then(value => { if (current) setPrefs(value) })
       .catch(error => { if (current) setMessage(error.message) })
     return () => { current = false }
@@ -47,6 +39,10 @@ export default function MatchingPreferences({token, onSaved}: {token: string; on
     setSaving(true)
     try {
       const updated = await preferencesRequest(token)
+      if (JSON.stringify(updated.roles) !== JSON.stringify(prefs.roles) ||
+          JSON.stringify(updated.levels) !== JSON.stringify(prefs.levels)) {
+        throw new Error("Matching preferences changed elsewhere. Reload the page before editing.")
+      }
       if (data.has("resetAnswers")) updated.confirmations = {}
       updated.roles = list("roles")
       if (!updated.roles.length) throw new Error("Enter at least one target role.")
@@ -61,7 +57,6 @@ export default function MatchingPreferences({token, onSaved}: {token: string; on
         updated[field] = Object.fromEntries(pairs)
       }
       setPrefs(await preferencesRequest(token, updated))
-      setMessage("Preferences saved. Refresh your matches.")
       onSaved()
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not save preferences.")
@@ -70,19 +65,24 @@ export default function MatchingPreferences({token, onSaved}: {token: string; on
     }
   }
 
-  return <details className="card"><summary>Matching preferences and eligibility</summary>
-    {prefs && <form onSubmit={save}>
+  return <details className="card preferences-panel"><summary>
+    <Icon name="sliders" /> Matching preferences
+    {dirty ? <span>Unsaved edits</span> : <span>{[prefs?.roles.join(", "), location].filter(Boolean).join(" · ")}</span>}
+  </summary>
+    {prefs && <form onSubmit={save} onChange={()=>onDraft(true)}
+      onReset={()=>{onDraft(false);setMessage("")}}>
       <label>Target roles (comma separated)<input name="roles" defaultValue={prefs.roles.join(", ")} placeholder="backend, software engineering" required /></label>
       <fieldset><legend>Acceptable levels (empty allows any)</legend>
         {["intern","entry","mid","senior","lead"].map(level =>
           <label key={level}><span><input style={{width:"auto"}} type="checkbox" name="level" value={level}
             defaultChecked={prefs.levels.includes(level)} /> {level}</span></label>)}
       </fieldset>
-      <small>Use confirmed facts only. For experience, “any” is your total without overlapping months. Leave unknown facts blank.</small>
+      <small>Eligibility · Use confirmed facts only. For experience, “any” is your total without overlapping months. Leave unknown facts blank.</small>
       {factFields.map(([field,label,example]) => <label key={field}>{label}
         <input name={field} placeholder={example} defaultValue={Object.entries(prefs[field]).map(([k,v]) => k+"="+v).join(", ")} />
       </label>)}
       <button disabled={saving}>Save matching preferences</button>
+      {dirty && <button type="reset" disabled={saving} className="secondary">Discard edits</button>}
       <label>
         <span><input style={{width:"auto"}} type="checkbox" name="resetAnswers" /> Clear saved job-specific answers when saving</span>
       </label>

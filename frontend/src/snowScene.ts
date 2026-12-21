@@ -5,10 +5,11 @@ const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(v,
 
 type Ball = {
   x: number, y: number, vx: number, vy: number, radius: number,
-  startY: number, angle: number, contact: number
+  startY: number, angle: number, contact: number, age: number
 }
 type Fragment = {
   x: number, y: number, vx: number, vy: number, radius: number,
+  kickX: number, kickY: number,
   angle: number, spin: number, powder: boolean, life: number
 }
 
@@ -44,7 +45,7 @@ function packedSnow() {
   return sprite
 }
 
-export function createSnowScene(canvas: HTMLCanvasElement) {
+export function createSnowScene(canvas: HTMLCanvasElement, advanceBanks: (dt: number, wind: number) => void) {
   const ctx = canvas.getContext("2d")!
   const sprite = packedSnow()
   const storm = createBlizzard(ctx)
@@ -69,16 +70,25 @@ export function createSnowScene(canvas: HTMLCanvasElement) {
     for (const ball of balls) drawBall(ball, radiusAt(ball))
   }
 
-  function release(x: number, y: number, sweep: number, inward: number, amount: number) {
+  function release(x: number, y: number, sweep: number, inward: number, amount: number,
+                   scoop: (size: number) => number) {
     const before = balls.length
     for (let i = 0; i < amount && balls.length < 28; i++) {
-      const radius = random(13, 24)
+      const radius = scoop(random(17, 24))
+      if (!radius) break
       const startY = clamp(y + random(0, 8), radius, height - radius)
       balls.push({
-        x: clamp(x + random(-17, 17), radius, width - radius), y: startY, startY, radius,
+        x: clamp(x + random(-6, 6), radius, width - radius), y: startY, startY, radius,
         vx: sweep + inward * random(16, 85) + random(-30, 30), vy: random(12, 58),
-        angle: random(-.4, .4), contact: 0
+        angle: random(-.4, .4), contact: 0, age: 0
       })
+      for (let n = 0; n < 7 && pieces.length < 728; n++) {
+        pieces.push({
+          x: x + random(-radius, radius), y: y + random(-4, 4),
+          vx: sweep * .6 + random(-65, 65), vy: random(-48, 70),
+          kickX: 0, kickY: 0, radius: radius * random(.04, .13), angle: 0, spin: 0, powder: true, life: random(.22, .58)
+        })
+      }
     }
     return balls.length > before
   }
@@ -95,7 +105,7 @@ export function createSnowScene(canvas: HTMLCanvasElement) {
         x: ball.x + side * random(0, r), y: height - radius - random(1, r),
         vx: ball.vx * .62 + side * kick * random(.18, 1.1),
         vy: -kick * (powder ? random(.45, 1.35) : random(.17, .8)),
-        radius, angle: random(0, 6.28), spin: side * random(3, 14), powder,
+        kickX: 0, kickY: 0, radius, angle: random(0, 6.28), spin: side * random(3, 14), powder,
         life: powder ? random(.32, .98) : random(.85, 1.6)
       })
     }
@@ -130,12 +140,15 @@ export function createSnowScene(canvas: HTMLCanvasElement) {
   function radiusAt(ball: Ball) {
     const floor = height - ball.radius * .86
     const progress = clamp((ball.y - ball.startY) / Math.max(1, floor - ball.startY), 0, 1)
-    return ball.radius * (1 - .14 * progress)
+    const packed = Math.cbrt(1 - Math.exp(-14 * ball.age))
+    return ball.radius * packed * (1 - .14 * progress)
   }
 
   function stepBalls(dt: number) {
     for (let i = balls.length - 1; i >= 0; i--) {
       const ball = balls[i]
+      ball.age += dt
+      if (!ball.age) continue
       const r = radiusAt(ball)
       if (!ball.contact) {
         // Smaller balls accelerate toward the air velocity more quickly.
@@ -172,8 +185,9 @@ export function createSnowScene(canvas: HTMLCanvasElement) {
       const air = storm.windAt(p.x, p.y)
       p.vx += (air - p.vx) * (1 - Math.exp(-dt * (p.powder ? 4 : .35)))
       p.vy += gravity * dt * (p.powder ? .42 : 1)
-      p.x += p.vx * dt
-      p.y += p.vy * dt
+      if (p.powder) storm.wake.disturb(p, p.x, p.y, .55)
+      p.x += (p.vx + p.kickX) * dt
+      p.y += (p.vy + p.kickY) * dt
       p.angle += p.spin * dt
       if (p.y + r >= height) {
         p.y = height - r
@@ -210,12 +224,13 @@ export function createSnowScene(canvas: HTMLCanvasElement) {
     previous = now
     ctx.clearRect(0, 0, width, height)
     storm.draw(dt)
+    advanceBanks(dt, storm.windAt(width / 2, 0))
     stepDebris(dt)
     stepBalls(dt)
     frame = requestAnimationFrame(tick)
   }
   frame = requestAnimationFrame(tick)
-  return { resize, release, stop() {
+  return { resize, release, wake: storm.wake, stop() {
     cancelAnimationFrame(frame)
     canvas.width = canvas.height = 0
   } }

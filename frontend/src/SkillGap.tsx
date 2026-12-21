@@ -53,7 +53,7 @@ export function SkillGapButton({ job }: { job: Opening }) {
   if (!open) return null
   return <button type="button" className="gap-trigger" aria-haspopup="dialog"
     aria-label={`Analyze skill gaps for ${job.title} at ${job.company}`} onClick={() => open(job)}>
-    <ChartIcon />Analyze skill gaps
+    <ChartIcon />Skill gaps
   </button>
 }
 

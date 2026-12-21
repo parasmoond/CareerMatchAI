@@ -1,4 +1,5 @@
 import { advanceWind } from "./winterWind.ts"
+import { createSnowWake } from "./snowWake.ts"
 
 const random = (min: number, max: number) => min + Math.random() * (max - min)
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
@@ -66,6 +67,7 @@ function snowSprite(soft: boolean) {
 let powder: HTMLCanvasElement | undefined
 
 export function createBlizzard(ctx: CanvasRenderingContext2D) {
+  const wake = createSnowWake()
   const mist = powder ??= powderTexture()
   const clouds = ctx.createPattern(mist, "repeat-x")!
   const soft = snowSprite(true), sharp = snowSprite(false)
@@ -80,6 +82,8 @@ export function createBlizzard(ctx: CanvasRenderingContext2D) {
       kind, depth, size, image: kind === "flake" ? sharp : soft,
       x: Math.random(), y: Math.random(), phase: random(0, Math.PI * 2),
       fall: random(76, 155) * depth, vx: velocity * depth, vy: 0,
+      kickX: 0, kickY: 0, liftY: 0,
+      response: kind === "dust" ? 1.15 : kind === "near" ? .78 : 1.04 - size * .017,
       opacity: kind === "flake" ? random(.67, .95) : random(.28, .65)
     }
   }
@@ -124,6 +128,7 @@ export function createBlizzard(ctx: CanvasRenderingContext2D) {
     const strength = Math.abs(wind)
     velocity = wind * Math.min(590, 140 + width * .34)
     travel += velocity * dt
+    wake.advance(dt, velocity)
 
     // Broad distant squalls, a faster crossing front and low drifting snow.
     veil(.31, height * .93, .39, .09 + .24 * strength)
@@ -140,7 +145,7 @@ export function createBlizzard(ctx: CanvasRenderingContext2D) {
       // Heavier grains stay low while finer powder rides higher in strong wind.
       const arc = ground ? Math.sin(Math.PI * f.y) : 0
       const loft = ground ? Math.min(150, depth * .17) * strength * (1.18 - f.size * .16) : 0
-      const y = ground ? height - loft * arc : top + depth * f.y
+      const y = ground ? height - loft * arc + f.liftY : top + depth * f.y
       const eddy = Math.sin((x - travel) * .005 + y * .012 + time * .47)
       const flutter = Math.sin(time * 1.65 + f.phase)
       const lift = strength * (eddy * 84 + flutter * 38)
@@ -149,13 +154,23 @@ export function createBlizzard(ctx: CanvasRenderingContext2D) {
       f.vx = f.vx * flow <= 0 ? flow : mix(f.vx, flow, relax)
       const arcRate = (.19 + .15 * strength) * f.depth
       f.vy = ground ? -loft * Math.PI * arcRate * Math.cos(Math.PI * f.y) : mix(f.vy, f.fall + lift, relax)
-      f.x += f.vx * dt / width
-      if (f.x < -.05 || f.x > 1.05) f.x = wrap(f.x + .05, 1.1) - .05
+      wake.disturb(f, x, y, f.response)
+      const vx = f.vx + f.kickX, vy = f.vy + f.kickY
+      f.x += vx * dt / width
+      if (f.x < -.05 || f.x > 1.05) {
+        f.x = wrap(f.x + .05, 1.1) - .05
+        f.kickX = f.kickY = f.liftY = 0
+      }
       if (ground) {
+        f.liftY = Math.min(0, f.liftY + f.kickY * dt) * Math.exp(-3 * dt)
         f.y = wrap(f.y + dt * arcRate, 1)
       } else {
-        f.y += f.vy * dt / depth
-        if (f.y > 1.03 || f.y < -.06) { f.y = 0; f.x = Math.random() }
+        f.y = Math.max(-.06, f.y + vy * dt / depth)
+        if (f.y > 1.03) {
+          f.y = 0
+          f.x = Math.random()
+          f.kickX = f.kickY = 0
+        }
       }
 
       const fade = ground ? arc * strength : Math.min(1, Math.max(0, f.y * 22))
@@ -163,16 +178,16 @@ export function createBlizzard(ctx: CanvasRenderingContext2D) {
       ctx.globalAlpha = f.opacity * fade * density * (.85 + flutter * .15)
       // Stretch along the local velocity like a camera shutter, keeping the
       // closer flakes rounder and the windblown powder fine and diffuse.
-      const blur = Math.min(22, Math.hypot(f.vx, f.vy) * (f.kind === "flake" ? .009 : .024))
+      const blur = Math.min(22, Math.hypot(vx, vy) * (f.kind === "flake" ? .009 : .024))
       const length = f.size + blur
       ctx.save()
       ctx.translate(x, y)
-      ctx.rotate(Math.atan2(f.vy, f.vx))
+      ctx.rotate(Math.atan2(vy, vx))
       ctx.drawImage(f.image, -length / 2, -f.size / 2, length, f.size)
       ctx.restore()
     }
     ctx.globalAlpha = 1
   }
 
-  return { resize, draw, windAt }
+  return { resize, draw, windAt, wake }
 }

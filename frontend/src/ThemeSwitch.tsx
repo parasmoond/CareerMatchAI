@@ -1,3 +1,4 @@
+import Icon from "./Icon"
 import { useState } from "react"
 import { setSnowSound, snowSoundEnabled } from "./snowSound"
 
@@ -22,12 +23,13 @@ export default function ThemeSwitch() {
   }
 
   const selector = (
+    <label className="appearance"><Icon name={theme === "winter" ? "winter" : theme === "dark" ? "moon" : "sun"} />
     <select className="appearance-select" aria-label="Appearance" title="Choose appearance"
       value={theme} onChange={event => changeTheme(event.target.value)}>
       <option value="light">Light</option>
       <option value="dark">Dark</option>
       <option value="winter">Winter</option>
-    </select>
+    </select></label>
   )
   if (theme !== "winter") return selector
   return <div className="winter-controls">

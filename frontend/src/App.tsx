@@ -1,3 +1,6 @@
+import Icon from "./Icon"
+import AuthScenery from "./AuthScenery"
+import { EmailField, PasswordField } from "./AuthFields"
 import ThemeSwitch from "./ThemeSwitch"
 import { startWinterSession } from "./winterWind"
 import OpeningCard from "./OpeningCard"
@@ -8,21 +11,17 @@ import type { FormEvent } from "react"
 import "./App.css"
 import "./Workspace.css"
 import "./Auth.css"
-import MatchingPreferences, { preferencesRequest } from "./MatchingPreferences"
+import MatchingPreferences from "./MatchingPreferences"
+import { preferencesRequest } from "./preferences"
 import EmployerJobs from "./EmployerJobs"
 import CareerAssistant, { type AssistantHandle } from "./CareerAssistant"
-const sessionKey = "careermatchai.access_token"
+import { jobLocationHeaders, sessionKey } from "./session"
 
-const sections = [
-  "skills", "education", "projects", "experience", "certifications",
-] as const
-
-type Section = (typeof sections)[number]
-
-type Resume = {
-  full_name: string | null
-  email: string | null
-} & Record<Section, string[]>
+import DeskBanner from "./DeskBanner"
+import MatchGuide from "./MatchGuide"
+import SavedDesk, { type SavedOpening } from "./SavedDesk"
+import ResumeDesk from "./ResumeDesk"
+import { sections, type Resume } from "./resume"
 
 class ApiError extends Error {
   readonly statusCode: number
@@ -39,6 +38,7 @@ async function api<T>(
   token = "",
 ): Promise<T> {
   const headers = new Headers(options.headers)
+  for (const [key, value] of Object.entries(jobLocationHeaders(path))) headers.set(key, value)
   if (token) headers.set("Authorization", `Bearer ${token}`)
 
   const response = await fetch(`/api${path}`, { ...options, headers })
@@ -61,6 +61,8 @@ function readText(form: FormData, field: string) {
 }
 
 
+type Vote = -1 | 0 | 1
+
 type JobMatch = {
   job: {
     id: string
@@ -75,6 +77,7 @@ type JobMatch = {
   }
   match_score: number | null
   pending: boolean
+  feedback: Vote
   checks: { key: string; quote: string; status: "unknown" | "satisfied" }[]
   evidence: {
     group: string
@@ -85,17 +88,10 @@ type JobMatch = {
   }[]
 }
 
-type SavedOpening = {
-  id: string
-  title: string
-  company: string
-  location: string
-  apply_url: string | null
-  active: boolean
-  work_mode: string
-  employment_type: string
-  preparation_status: "awaiting" | "incomplete" | "ready"
-  requirements: string[]
+function evidenceTerms(match: JobMatch) {
+  return Array.from(new Set(match.evidence
+    .filter(item => item.excerpt && item.group !== "Check eligibility")
+    .flatMap(item => item.terms_found))).slice(0, 5)
 }
 
 export default function App() {
@@ -119,19 +115,46 @@ export default function App() {
   }, [openingWorkspace])
   const [resume, setResume] = useState<Resume | null>(null)
   const [version, setVersion] = useState(0)
-  const [busy, setBusy] = useState("")
+  const [busy, setBusy] = useState(token ? "Loading saved résumé…" : "")
   const [notice, setNotice] = useState("")
+  useEffect(() => {
+    if (!token || !notice || busy) return
+    const timer = window.setTimeout(() => setNotice(""), 6500)
+    return () => window.clearTimeout(timer)
+  }, [notice, token, busy])
   const [dirty, setDirty] = useState(false)
-  const [isSignup, setIsSignup] = useState(false)
-  const [showPassword, setShowPassword] = useState(false)
+  const [isSignup, setIsSignup] = useState(() => window.location.pathname === "/signup" && !token)
+  useEffect(() => {
+    const path = token ? "/" : isSignup ? "/signup" : "/login"
+    if (window.location.pathname !== path) window.history.replaceState(null, "", path)
+    document.title = "CareerMatchAI · " + (token ? page : isSignup ? "Sign up" : "Sign in")
+  }, [token, isSignup, page])
   const [verificationEmail, setVerificationEmail] = useState("")
   const [matches, setMatches] = useState<JobMatch[] | null>(null)
+  const [feedbackNotice, setFeedbackNotice] = useState<{ jobId: string; text: string } | null>(null)
+  const [preferenceDraft, setPreferenceDraft] = useState(false)
+  const [preferenceRevision, setPreferenceRevision] = useState(0)
+  const matchSequence = useRef(0)
+  const [matchView, setMatchView] = useState<"pending" | "recommended">("recommended")
   const [matchCounts, setMatchCounts] = useState<Record<string, number>>({})
+  const [matchLocation, setMatchLocation] = useState("")
   const [savedJobs, setSavedJobs] = useState<SavedOpening[] | null>(null)
-  const [compareIds, setCompareIds] = useState<string[]>([])
-  const comparison = compareIds.flatMap(id => savedJobs?.filter(job => job.id === id) ?? [])
+  const savedSequence = useRef(0)
   
+  useEffect(() => {
+    if (!token) return
+    const controller = new AbortController()
+    const sequence = ++savedSequence.current
+    api<SavedOpening[]>("/jobs/saved/me", {signal: controller.signal}, token)
+      .then(rows => {
+        if (!controller.signal.aborted && sequence === savedSequence.current) setSavedJobs(rows)
+      })
+      .catch(() => { /* Saved jobs has a manual retry. Other pages stay usable. */ })
+    return () => controller.abort()
+  }, [token, preferenceRevision])
+
   async function updateSavedJobs(action: "load" | "save" | "remove", jobId = "") {
+  const sequence = ++savedSequence.current
   setBusy("Updating saved jobs…")
   setNotice("")
 
@@ -146,8 +169,8 @@ export default function App() {
     }
 
     const rows = await api<SavedOpening[]>("/jobs/saved/me", {}, token)
+    if (sequence !== savedSequence.current) return
     setSavedJobs(rows)
-    setCompareIds(ids => ids.filter(id => rows.some(job => job.id === id)))
 
     if (action === "save") setNotice("Job saved.")
     if (action === "remove") setNotice("Job removed from Saved Jobs.")
@@ -159,17 +182,20 @@ export default function App() {
 }
 
   function signOut(message = "") {
+    savedSequence.current++
+    matchSequence.current++
+    setFeedbackNotice(null)
+    setBusy("")
+    setPreferenceDraft(false)
     setPlanId(undefined)
     setTarget(undefined)
     setOpeningWorkspace(false)
-    setShowPassword(false)
     setPage("Find jobs")
     sessionStorage.removeItem(sessionKey)
     setToken("")
     setResume(null)
     setMatches(null)
     setSavedJobs(null)
-    setCompareIds([])
     setDirty(false)
     setNotice(message)
   }
@@ -186,8 +212,6 @@ export default function App() {
     if (!token) return
 
     const controller = new AbortController()
-    setBusy("Loading saved résumé…")
-    setNotice("")
 
     api<Resume>("/resumes/me", { signal: controller.signal }, token)
       .then((saved) => {
@@ -195,12 +219,12 @@ export default function App() {
         setResume(saved)
         setVersion((value) => value + 1)
         setDirty(false)
-        setNotice("Loaded your saved résumé.")
+        setNotice("")
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return
         if (error instanceof ApiError && error.statusCode === 404) {
-          setNotice("Upload your first résumé to start a review.")
+          setNotice("")
         } else if (error instanceof ApiError && error.statusCode === 401) {
           signOut("Your session expired. Sign in again.")
         } else {
@@ -216,6 +240,7 @@ export default function App() {
 
 async function submitAuth(event: FormEvent<HTMLFormElement>) {
   event.preventDefault()
+  let signedIn = false
   const formElement = event.currentTarget
   const form = new FormData(formElement)
 
@@ -245,7 +270,6 @@ if (isSignup) {
       body: JSON.stringify({ email }),
     })
     setVerificationEmail(email)
-    setNotice("Check your inbox for a 6-digit code. It expires in 10 minutes.")
     return
   }
 
@@ -260,7 +284,6 @@ if (isSignup) {
   })
 
   formElement.reset()
-  setShowPassword(false)
   setVerificationEmail("")
   setIsSignup(false)
   setNotice("Email verified. Your account is ready. Sign in to continue.")
@@ -271,11 +294,12 @@ if (isSignup) {
     sessionStorage.setItem(sessionKey, result.access_token)
     startWinterSession()
     setOpeningWorkspace(true)
+    signedIn = true
     setToken(result.access_token)
   } catch (error) {
     handleError(error)
   } finally {
-    setBusy("")
+    setBusy(signedIn ? "Loading saved résumé…" : "")
   }
 }
 
@@ -332,7 +356,7 @@ if (isSignup) {
       setMatches(null)
       setVersion((value) => value + 1)
       setDirty(false)
-      setNotice("Résumé saved. You can refresh to reload it.")
+      setNotice("Résumé saved.")
     } catch (error) {
       handleError(error)
     } finally {
@@ -340,20 +364,62 @@ if (isSignup) {
     }
   }
   
+  function preferencesChanged() {
+    setPreferenceDraft(false)
+    setPreferenceRevision(v => v+1)
+    setMatches(null)
+    setMatchCounts({})
+    if (resume && !dirty) void loadMatches()
+  }
+
+  async function rateJob(jobId: string, vote: Vote) {
+    const sequence = ++matchSequence.current
+    setBusy("Saving feedback…")
+    setNotice("")
+    setFeedbackNotice({ jobId, text: "Saving…" })
+    try {
+      const saved = await api<{ vote: Vote }>("/jobs/feedback/me", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ job_id: jobId, vote }),
+      }, token)
+      if (sequence !== matchSequence.current) return
+      setMatches(current => current?.map(match =>
+        match.job.id === jobId ? { ...match, feedback: saved.vote } : match
+      ) ?? null)
+      setFeedbackNotice({
+        jobId,
+        text: saved.vote ? "Feedback saved. Refresh matches to update the order." : "Feedback removed.",
+      })
+    } catch (error) {
+      if (sequence !== matchSequence.current) return
+      if (error instanceof ApiError && error.statusCode === 401) handleError(error)
+      else setFeedbackNotice({ jobId, text: errorMessage(error) })
+    } finally {
+      if (sequence === matchSequence.current) setBusy("")
+    }
+  }
+
   async function loadMatches(view: "recommended" | "pending" = "recommended") {
+  const sequence = ++matchSequence.current
+  setFeedbackNotice(null)
   setBusy("Finding job matches…")
   setNotice("")
 
   try {
-    const report = await api<{ matches: JobMatch[]; counts: Record<string, number> }>(
+    const report = await api<{ matches: JobMatch[]; counts: Record<string, number>; priority_location: string }>(
       `/jobs/matches/me?view=${view}&explain=true`, {}, token)
+    if (sequence !== matchSequence.current) return
+    setMatchView(view)
     setMatchCounts(report.counts)
+    setMatchLocation(report.priority_location)
     setMatches(report.matches)
   } catch (error) {
+    if (sequence !== matchSequence.current) return
     setMatches(null)
     handleError(error)
   } finally {
-    setBusy("")
+    if (sequence === matchSequence.current) setBusy("")
   }
 }
 
@@ -384,126 +450,99 @@ if (isSignup) {
     )
   }
 
+  const name = resume?.full_name?.trim()
+  const initials = name?.split(/\s+/).slice(0,2).map(word => word[0]).join("").toUpperCase()
+  const navIcons = ["search", "match", "bookmark", "book", "spark", "file"] as const
   return (
-    <main className={token ? "workspace" : "auth-shell"}>
+    <main data-page={token ? page : undefined} className={token ? "workspace" : "auth-shell"}>
       <header>
-        <strong className="brand"><i aria-hidden="true" />CareerMatchAI</strong>
+        {token ? <strong className="brand"><i aria-hidden="true" />CareerMatchAI</strong>
+          : <a className="brand" href="/" aria-label="CareerMatchAI home"><i aria-hidden="true" />CareerMatchAI</a>}
         {token && <nav aria-label="Workspace" className="workspace-nav">
-          {pages.map((item, index) => <button key={item} type="button" className={item === "Assistant" ? "assistant-link" : undefined} aria-current={page === item ? "page" : undefined}
-            onClick={() => { setPage(item); window.scrollTo(0, 0) }}><span aria-hidden="true">{item === "My learning"
-              ? <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M2 5q5-2 10 1 5-3 10-1v14q-5-2-10 1-5-3-10-1zM12 6v14"/></svg>
-              : ["⌕", "◎", "▤", "", "✦", "▧"][index]}</span>{item}</button>)}
+          {pages.map((item, index) => <button key={item} type="button"
+            className={item === "Assistant" ? "assistant-link" : undefined}
+            aria-current={page === item ? "page" : undefined}
+            onClick={() => { setPage(item); window.scrollTo(0, 0) }}>
+            <Icon name={navIcons[index]} size={20} /><span className="nav-label">{item}</span><span aria-hidden="true" className="nav-short">{["Jobs","Matches","Saved","Learning","Assistant","Résumé"][index]}</span>
+            {item === "Saved jobs" && !!savedJobs?.length && <span aria-hidden="true" className="nav-count">{savedJobs.length}</span>}
+          </button>)}
         </nav>}
         <div className="theme-actions"><ThemeSwitch />
-        {token && (
-          <button className="secondary account-exit" disabled={!!busy} onClick={() => {
+        {token && <div className="profile-strip">
+          <button type="button" className="profile-shortcut" onClick={() => {setPage("Résumé");window.scrollTo(0,0)}}>
+            <span aria-hidden="true">{initials || <Icon name="file" />}</span>
+            <span>{name || "Your profile"}<small>{resume ? "View résumé" : "Add résumé"}</small></span>
+          </button>
+          <button className="secondary account-exit" title="Sign out" aria-label="Sign out" disabled={!!busy} onClick={() => {
             if (!dirty || window.confirm("Sign out and discard unsaved edits?")) signOut()
           }}>
-            Sign out
+            <Icon name="exit" />
           </button>
-        )}</div>
+        </div>}</div>
       </header>
 
-      {token && page !== "Assistant" && page !== "My learning" && <div className="masthead">
+      {!token && <AuthScenery signup={isSignup}/>}
+      {token && page === "Find jobs" && <div className="masthead">
         <div className="mountain-view" aria-hidden="true" />
-        <h1 key={page}>{page === "Find jobs" ? <>Find your<br /><em>next role.</em></> : page}</h1>
-        {page === "Find jobs" && <button className="hero-assistant" onClick={() => setPage("Assistant")}><b aria-hidden="true">✦</b> Ask the assistant <span aria-hidden="true">↗</span></button>}
+        <h1>Find your <em>next role.</em></h1>
+        <button className="hero-assistant" onClick={() => setPage("Assistant")}><Icon name="spark" /> Ask the assistant <Icon name="launch" size={15}/></button>
       </div>}
       {token && page !== "My learning" && <p className={busy ? "activity" : "notice"} role="status" aria-live="polite">{busy || notice}</p>}
 
       {!token ? (
         <form className="card login email-card" onSubmit={submitAuth}>
-  <img className="auth-emblem" src="/favicon.svg" alt="" />
-  <h1>{isSignup ? verificationEmail ? "Verify your email" : "Create your account" : "Sign in with email"}</h1>
-  <p className="auth-intro">{isSignup ? verificationEmail ? "Enter your verification code and choose a password." : "Enter your email to get a verification code." : "Find your next role with personalized job matches."}</p>
-  <label className="auth-input mail-field">
-  <span className="auth-sr">Email</span>
-  <input
-    name="email"
-    type="email"
-    placeholder="Email"
-    autoComplete="username"
-    readOnly={isSignup && !!verificationEmail}
-    required
-  />
-</label>
+          <div className="auth-symbol">
+            <Icon name={!isSignup ? "enter" : verificationEmail ? "mail" : "spark"} size={26}/>
+          </div>
+          {isSignup && <div className="auth-steps" aria-label="Account setup">
+            <span aria-current={!verificationEmail ? "step" : undefined}>
+              <i>{verificationEmail ? <Icon name="check" size={15}/> : "1"}</i> Email
+            </span>
+            <span aria-current={verificationEmail ? "step" : undefined}><i>2</i> Verify</span>
+          </div>}
+          <h1>{isSignup ? verificationEmail ? "Check your inbox" : "Create your account" : "Welcome back"}</h1>
+          <p className="auth-intro">{isSignup
+            ? verificationEmail
+              ? <>Enter the six-digit code sent to <b>{verificationEmail}</b>. It expires in 10 minutes.</>
+              : "We’ll send you a code to verify your email. You’ll choose a password next."
+            : "Sign in to your CareerMatchAI workspace."}</p>
 
-{isSignup && verificationEmail && (
-  <label>
-    Code sent to {verificationEmail}
-    <input
-      name="code"
-      type="text"
-      inputMode="numeric"
-      autoComplete="one-time-code"
-      pattern="[0-9]{6}"
-      maxLength={6}
-      required
-    />
-  </label>
-)}
-
-{(!isSignup || verificationEmail) && (
-  <label className="auth-input lock-field">
-    <span className="auth-sr">{isSignup ? "Choose a password" : "Password"}</span>
-    <input
-      name="password"
-      type={showPassword ? "text" : "password"}
-      placeholder={isSignup ? "Choose a password" : "Password"}
-      autoComplete={isSignup ? "new-password" : "current-password"}
-      minLength={isSignup ? 15 : undefined}
-      maxLength={128}
-      required
-    />
-    <button type="button" className="auth-eye" aria-label={showPassword ? "Hide password" : "Show password"}
-      aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}><i aria-hidden="true" /></button>
-  </label>
-)}
-
-  {isSignup && verificationEmail && (
-  <small>Use a password between 15 and 128 characters.</small>
-)}
-
-{!isSignup && <a className="auth-forgot" href="/forgot-password">Forgot password?</a>}
-<p className={busy ? "activity" : "notice"} role="status" aria-live="polite">{busy || notice}</p>
-<button type="submit" className="auth-submit" disabled={!!busy}>
-  {!isSignup
-    ? "Sign in"
-    : verificationEmail
-      ? "Verify and create account"
-      : "Send verification code"}
-</button>
-
-{isSignup && verificationEmail && (
-  <button
-    type="button"
-    className="secondary"
-    disabled={!!busy}
-    onClick={() => {
-      setVerificationEmail("")
-      setNotice("Check the address. You can request another code after 60 seconds.")
-    }}
-  >
-    Change email or request another code
-  </button>
-)}
-
-<button
-  type="button"
-  className="secondary"
-  disabled={!!busy}
-  onClick={() => {
-    setVerificationEmail("")
-    setShowPassword(false)
-    setIsSignup(!isSignup)
-    setNotice("")
-  }}
->
-  {isSignup ? "Already have an account? Sign in" : "New here? Create an account"}
-</button>
-
-
-</form>
+          {verificationEmail ? (
+            <>
+              <input type="hidden" name="email" value={verificationEmail} />
+              <label className="auth-input">
+                Verification code
+                <input name="code" type="text" inputMode="numeric" autoComplete="one-time-code"
+                  placeholder="000000" pattern="[0-9]{6}" maxLength={6} required />
+              </label>
+              <PasswordField key="new" />
+            </>
+          ) : (
+            <>
+              <EmailField signup={isSignup} />
+              {!isSignup && <PasswordField current />}
+            </>
+          )}
+          <p className="notice" role="status" aria-live="polite">{notice}</p>
+          <button type="submit" className={busy ? "auth-submit working" : "auth-submit"} disabled={!!busy}>
+            {busy || (!isSignup ? "Sign in" : verificationEmail ? "Verify and create account" : "Send verification code")}
+            {!busy && <Icon name="right" size={19}/>}
+          </button>
+          {verificationEmail && (
+            <button type="button" className="auth-change" disabled={!!busy} onClick={() => {
+              setVerificationEmail("")
+              setNotice("Check the address. You can request another code after 60 seconds.")
+            }}>Change email or request another code</button>
+          )}
+          <div className="auth-switch">
+            {isSignup ? "Already have an account?" : "New to CareerMatchAI?"}
+            <button type="button" disabled={!!busy} onClick={() => {
+              setVerificationEmail("")
+              setIsSignup(!isSignup)
+              setNotice("")
+            }}>{isSignup ? "Sign in" : "Create an account"}</button>
+          </div>
+        </form>
       ) : (
         <SkillGapProvider token={token} dirty={dirty}
           onBuild={job => openLearning(planId, job)}
@@ -514,40 +553,16 @@ if (isSignup) {
             setPage("Assistant")
             return true
           }}>
-          <div hidden={page !== "Résumé"}>
-          <form className="card" onSubmit={extract}>
-            <h2>Upload a PDF</h2>
-            <label>
-              Résumé file · up to 5 MiB and 10 pages
-              <input type="file" name="file" accept=".pdf,application/pdf" required />
-            </label>
-            <small>Extracting sends the PDF’s text to Gemini for review.</small>
-            <button disabled={!!busy}>Extract draft</button>
-          </form>
-
-          {resume && (
-            <form key={version} className="card" onSubmit={save}
-              onChange={() => { setDirty(true); setNotice("Unsaved changes.") }}>
-              <fieldset disabled={!!busy}>
-                <legend>Candidate details</legend>
-                <label>Full name<input name="full_name" defaultValue={resume.full_name ?? ""} /></label>
-                <label>Contact email<input name="email" type="email" defaultValue={resume.email ?? ""} /></label>
-
-                <small>Enter one item per line in each section.</small>
-                {sections.map((section) => (
-                  <label key={section}>
-                    {section[0].toUpperCase() + section.slice(1)}
-                    <textarea name={section} rows={3}
-                      defaultValue={resume[section].join("\n")} />
-                  </label>
-                ))}
-                <button disabled={!dirty}>Save résumé</button>
-              </fieldset>
-            </form>
-          )}
-
+          <div className="resume-page" hidden={page !== "Résumé"}>
+            <ResumeDesk key={version} resume={resume} dirty={dirty} busy={busy}
+              onEdit={() => setDirty(true)} extract={extract} save={save} />
           </div>
-          <div className="assistant-pane" hidden={page !== "Assistant"}><CareerAssistant ref={assistant} token={token} onOpen={openLearning} /></div>
+          <div className="assistant-pane" hidden={page !== "Assistant"}>
+            <CareerAssistant ref={assistant} token={token} onOpen={openLearning}
+              preferenceDraft={preferenceDraft} profileBusy={!!busy}
+              onPreferencesChanged={preferencesChanged}
+              showMatches={()=>{setPage("My matches"); window.scrollTo(0,0)}} />
+          </div>
           {page === "My learning" && <Learning token={token} planId={planId} target={target}
             onSelect={setPlanId} onDismiss={() => setTarget(undefined)} dirty={dirty}
             onResume={() => {setTarget(undefined);setPage("Résumé")}}
@@ -557,91 +572,50 @@ if (isSignup) {
               window.scrollTo(0, 0)
               return true
             }} />}
-          <div hidden={page !== "Find jobs"}><EmployerJobs token={token} /></div>
-          <div hidden={page !== "Saved jobs"}>
-
-         <section className="card job-directory saved-directory" aria-labelledby="saved-jobs-heading">
-  <div className="saved-toolbar">
-  <h2 id="saved-jobs-heading">Saved openings{savedJobs && <span> ({savedJobs.length})</span>}</h2>
-
-  <button
-    type="button"
-    disabled={!!busy}
-    onClick={() => updateSavedJobs("load")}
-  >
-    {savedJobs === null ? "Show saved jobs" : "Refresh saved jobs"}
-  </button>
-  </div>
-
-  {savedJobs?.length === 0 && <p>You haven’t saved any jobs yet.</p>}
-  {savedJobs && savedJobs.length >= 2 && <p>Select two openings to compare ({comparison.length}/2).</p>}
-  {comparison.length === 2 && <div className="comparison-scroll">
-    <table className="job-comparison">
-      <caption>Opening comparison</caption>
-      <thead><tr><th scope="col">Details</th>{comparison.map(job =>
-        <th scope="col" key={job.id}>{job.title}</th>)}</tr></thead>
-      <tbody>
-        {([["Company", "company"], ["Location", "location"], ["Work mode", "work_mode"],
-          ["Employment type", "employment_type"]] as const).map(([label, field]) =>
-          <tr key={field}><th scope="row">{label}</th>{comparison.map(job =>
-            <td key={job.id}>{job[field]}</td>)}</tr>)}
-        <tr><th scope="row">Status</th>{comparison.map(job =>
-          <td key={job.id}>{job.active ? "Open" : "Closed"}</td>)}</tr>
-        <tr><th scope="row">Mandatory requirements</th>{comparison.map(job =>
-          <td key={job.id}>{job.preparation_status !== "ready"
-            ? (job.preparation_status === "awaiting" ? "Awaiting preparation" : "Requirements incomplete")
-            : job.requirements.length ? <ul>{job.requirements.map((quote, index) =>
-              <li key={index}>{quote}</li>)}</ul> : "No mandatory requirements extracted."}</td>)}</tr>
-      </tbody>
-    </table>
-  </div>}
-
-  {savedJobs?.map(job => (
-    <OpeningCard job={job} key={job.id}>
-      <div className="saved-actions">
-      {savedJobs.length >= 2 && <label className="compare-choice">
-        <input type="checkbox" aria-label={`Compare ${job.title} at ${job.company}`} checked={compareIds.includes(job.id)}
-          disabled={comparison.length >= 2 && !compareIds.includes(job.id)}
-          onChange={event => {
-            const checked = event.target.checked
-            setCompareIds(ids => checked ? [...ids, job.id].slice(0, 2) : ids.filter(id => id !== job.id))
-          }} /> Compare
-      </label>}
-
-      <button
-        type="button"
-        className="secondary"
-        disabled={!!busy}
-        onClick={() => updateSavedJobs("remove", job.id)}
-      >
-        Remove from saved jobs
-      </button>
-      </div>
-    </OpeningCard>
-  ))}
-</section>
-
+          <div hidden={page !== "Find jobs"}><EmployerJobs token={token} revision={preferenceRevision} saved={savedJobs} disabled={!!busy}
+            onSave={(id, saved) => updateSavedJobs(saved ? "remove" : "save", id)} /></div>
+          <div className="saved-page" hidden={page !== "Saved jobs"}>
+            <SavedDesk jobs={savedJobs} busy={!!busy} update={updateSavedJobs}
+              explore={() => {setPage("Find jobs"); window.scrollTo(0, 0)}} />
           </div>
-          <div hidden={page !== "My matches"}>
-          {!resume && <section className="card"><h2>Match jobs to your résumé</h2>
-            <p>Upload and review your résumé to find openings that fit your experience.</p>
-            <button onClick={() => setPage("Résumé")}>Open résumé</button></section>}
-          {resume && (
-  <section className="card" aria-labelledby="matches-heading">
-    <h2 id="matches-heading">Your job matches</h2>
-    <MatchingPreferences token={token} onSaved={() => setMatches(null)} />
-
-    {dirty ? (
-      <p>Save your résumé to find matches using your latest skills.</p>
-    ) : (
-      <>
-        <button type="button" onClick={() => loadMatches()} disabled={!!busy}>
-          {matches === null ? "Show job matches" : "Refresh matches"}
-        </button>
-        <button type="button" className="secondary" onClick={() => loadMatches("pending")} disabled={!!busy}>Needs your input</button>
-
-        {matches !== null && <p>{(matchCounts.active || 0) - (matchCounts.unprepared || 0) - (matchCounts.incomplete || 0)} openings have complete, current rules for matching.</p>}
-        {matches?.length === 0 && <div role="status">
+          <div className="matches-page" hidden={page !== "My matches"}>
+            <section className="card" aria-labelledby="matches-heading">
+              <DeskBanner page="match">
+                {!resume || dirty ? (
+                  <button onClick={() => setPage("Résumé")} disabled={!!busy}>
+                    <Icon name="file" />{resume ? "Review unsaved edits" : "Add your résumé"}<Icon name="right" />
+                  </button>
+                ) : matches === null ? <>
+                  <button onClick={() => loadMatches()} disabled={!!busy}>
+                    {busy.startsWith("Finding") ? "Finding matches…" : "Show job matches"} <Icon name="right"/>
+                  </button>
+                  <button className="glass-action" onClick={() => loadMatches("pending")} disabled={!!busy}>Needs your input</button>
+                </> : <>
+                  {matchLocation && <span><Icon name="pin" size={16}/>{matchLocation} first</span>}
+                  <span><Icon name="work" size={16}/>
+                    {Math.max(0,(matchCounts.active || 0) - (matchCounts.unprepared || 0) - (matchCounts.incomplete || 0)).toLocaleString()} ready for matching
+                  </span>
+                </>}
+              </DeskBanner>
+              {resume && <MatchingPreferences token={token} key={preferenceRevision} onSaved={preferencesChanged}
+                onDraft={setPreferenceDraft} dirty={preferenceDraft} />}
+              {!resume || dirty ? <div className="desk-panel match-note">
+                <Icon name="file" size={24}/>
+                {resume ? "Save your résumé to update your matches." : "Add your résumé to compare your experience with each job’s requirements."}
+              </div> : matches === null ? <MatchGuide/> : <>
+                <div className="desk-tools match-switch">
+                  <div className="desk-tabs" role="group" aria-label="Match results">
+                    <button aria-pressed={matchView === "recommended"} onClick={() => loadMatches()} disabled={!!busy}>
+                      Recommended <span>{matchCounts.recommended ?? 0}</span></button>
+                    <button aria-pressed={matchView === "pending"} onClick={() => loadMatches("pending")} disabled={!!busy}>
+                      Needs your input <span>{matchCounts.pending ?? 0}</span></button>
+                  </div>
+                  <button className="quiet-action" aria-label="Refresh matches" title="Refresh matches"
+                    onClick={() => loadMatches(matchView)} disabled={!!busy}><Icon name="refresh" /><span>Refresh</span></button>
+                </div>
+        {matches?.length === 0 && <div className="match-empty" role="status">
+          <h2>{matchView === "pending" ? "No questions to review" : "No recommendations yet"}</h2>
+          <details><summary>How we checked the openings</summary>
           <p>{matchCounts.active || 0} active openings checked · {matchCounts.recommended || 0} recommended · {matchCounts.pending || 0} need your input.</p>
           <ul>
             {Object.entries({
@@ -654,10 +628,12 @@ if (isSignup) {
             }).filter(([key]) => matchCounts[key]).map(([key, label]) =>
               <li key={key}>{matchCounts[key]} {label}</li>)}
           </ul>
-          {!!matchCounts.pending && <p>Open “Needs your input” to review outstanding requirements.</p>}
+          </details>
+          {matchView === "recommended" && !!matchCounts.pending && <p>Open “Needs your input” to review outstanding requirements.</p>}
         </div>}
 
-        {matches?.map((match) => (
+        <div className="result-cards match-list">
+        {matches.map((match) => (
           <OpeningCard job={match.job} key={match.job.id}>
             {match.pending || match.match_score == null ? (
               <div><strong className="opening-status">{match.pending ? "Needs your input" : "Score unavailable"}</strong></div>
@@ -673,43 +649,65 @@ if (isSignup) {
               </div>
             )}
 
+            <div className="match-terms">{evidenceTerms(match).map(term =>
+              <span key={term}><Icon name="check" size={14}/>{term}</span>)}</div>
             {!match.pending && (
-  <button
-    type="button"
-    className="secondary"
-    disabled={!!busy || !!savedJobs?.some(job => job.id === match.job.id)}
-    onClick={() => updateSavedJobs("save", match.job.id)}
-  >
-    {savedJobs?.some(job => job.id === match.job.id) ? "Saved" : "Save job"}
-  </button>
-)}
+              <div className="match-actions">
+                <button type="button" className="match-bookmark"
+                  disabled={!!busy || !!savedJobs?.some(job => job.id === match.job.id)}
+                  onClick={() => updateSavedJobs("save", match.job.id)}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4z" />
+                  </svg>
+                  {savedJobs?.some(job => job.id === match.job.id) ? "Saved" : "Save job"}
+                </button>
+                <div className="match-votes" role="group"
+                  aria-label={`Recommendations like ${match.job.title} at ${match.job.company}`}>
+                  {([1, -1] as const).map(vote => {
+                    const selected = match.feedback === vote
+                    const label = vote === 1 ? "More like this" : "Less like this"
+                    return (
+                      <button key={vote} type="button" aria-pressed={selected}
+                        title={selected ? "Select again to undo" : label}
+                        disabled={!!busy} onClick={() => rateJob(match.job.id, selected ? 0 : vote)}>
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <path d="M7 10H3v11h4V10Zm0 0 4-5V2h1a3 3 0 0 1 3 3l-1 4h5a2 2 0 0 1 2 2.4l-1.6 8a2 2 0 0 1-2 1.6H7" />
+                        </svg>
+                        {label}
+                      </button>
+                    )
+                  })}
+                </div>
+                {!!match.feedback && (
+                  <button type="button" className="match-undo" disabled={!!busy}
+                    aria-label={`Undo feedback for ${match.job.title}`}
+                    onClick={() => rateJob(match.job.id, 0)}>Undo</button>
+                )}
+                <span className="match-feedback-status" role="status">
+                  {feedbackNotice?.jobId === match.job.id && feedbackNotice.text}
+                </span>
+              </div>
+            )}
 
-            <details>
-              <summary>Full job description</summary>
-              <p style={{ whiteSpace: "pre-line" }}>{match.job.description}</p>
-            </details>
-            {match.checks.map(check => <div key={check.key}>
-              <p><strong>{check.status === "satisfied" ? "Confirmed" : "Do you meet this requirement?"}</strong> {check.quote}</p>
+            {match.checks.map(check => <div key={check.key} className="match-check" data-status={check.status}>
+              <strong>{check.status === "satisfied" ? <><Icon name="check"/> Confirmed</> : "Do you meet this requirement?"}</strong>
+              <p>{check.quote}</p>
               {check.status === "unknown" && <>
                 <button disabled={!!busy} onClick={() => confirmRequirement(check.key, true)}>Yes, I meet it</button>
                 <button className="secondary" disabled={!!busy} onClick={() => confirmRequirement(check.key, false)}>No</button>
               </>}
             </div>)}
             {match.evidence.length > 0 && (
-              <details>
+              <details className="match-proof">
                 <summary>How this matches your résumé</summary>
-                <p>Role alignment, demonstrated work, capabilities and preferences are weighted 35:35:20:10. Only applicable categories count.</p>
-                <dl className="job-match-skills">
-                  {match.evidence.map((item) => (
-                    <div key={item.group + ":" + item.requirement}>
-                      <dt>{item.group}: {item.requirement}</dt>
-                      <dd>
-                        {item.group === "Check eligibility"
-                          ? "Confirm with the employer; excluded from the score."
-                          : item.excerpt
-                            ? <>Concept: {item.terms_found.join(", ")}. From {item.section}: <q>{item.excerpt}</q></>
-                            : "No supporting concept found in one résumé entry."}
-                      </dd>
+                <p>When all three categories apply, demonstrated work counts for 50%, skills for 40% and preferred qualifications for 10%. Feedback and semantic similarity can change the order without changing your score.</p>
+                <dl className="match-breakdown">
+                  {match.evidence.map((item, index) => (
+                    <div key={index}>
+                      <dt><small>{item.group}</small>{item.requirement}</dt>
+                      <dd>{item.group === "Check eligibility" ? "Check with the employer. This does not affect your score."
+                        : item.excerpt ? <><small>{[item.section, item.terms_found.join(", ")].filter(Boolean).join(" · ")}</small>
+                          <q>{item.excerpt}</q></> : "No supporting evidence found in a single résumé entry."}</dd>
                     </div>
                   ))}
                 </dl>
@@ -717,11 +715,9 @@ if (isSignup) {
             )}
           </OpeningCard>
         ))}
-      </>
-    )}
-  </section>
-)}
-
+        </div>
+              </>}
+            </section>
           </div>
         </SkillGapProvider>
       )}

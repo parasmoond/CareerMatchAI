@@ -68,7 +68,7 @@ header { min-height: 78px; border: 0; }
   box-shadow: 0 8px 30px #19362b08; gap: 18px; }
 .card h2, legend { font-size: clamp(1.35rem, 2.6vw, 1.8rem); letter-spacing: -.045em; }
 .card form, .login { display: grid; gap: 14px; }
-.workspace [aria-labelledby="find-jobs-heading"] form { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: end; }
+
 label { font-size: .9rem; color: #354d4c; }
 input, textarea, select { width: 100%; min-width: 0; font: inherit; font-weight: 400;
   color: var(--ink); border: 1px solid #aebfbb; border-radius: 10px; background: #fafcf9; padding: 12px; }
@@ -138,7 +138,7 @@ body:has(.workspace) {
   header { min-height: 60px; }
   .workspace-nav { gap: 2px; }
   .workspace-nav button { font-size: .84rem; padding: 9px; }
-  .workspace [aria-labelledby="find-jobs-heading"] form { grid-template-columns: 1fr; }
+
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before { animation: none !important; transition: none !important; }

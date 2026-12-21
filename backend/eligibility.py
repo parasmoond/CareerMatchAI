@@ -110,7 +110,14 @@ def condition_result(rule, prefs):
 
 
 GENERIC = set("engineering programming development software management experience qualifications skills tools years work project projects data systems system".split())
-SECTIONS = ("experience", "projects", "skills", "certifications", "education")
+EVIDENCE_WEIGHTS = {
+    "experience": 1.00,
+    "projects": 0.95,
+    "certifications": 0.80,
+    "education": 0.70,
+    "skills": 0.60,
+}
+SECTIONS = tuple(EVIDENCE_WEIGHTS)
 
 # Include only names that mean the same thing. Version numbers and punctuation
 # can change a skill's meaning: C, C++, C#, ROS and ROS 2 must stay distinct.
@@ -187,20 +194,72 @@ def evaluate(job_id, title, parsed, prefs, resume, *, counts_by_reason=None):
         pending |= result is None
         checks.append(dict(key=key, quote=gate.quote, status="unknown" if result is None else "satisfied"))
     evidence = []
-    counts = {}
+    scores = {}
+    seen = set()
     for criterion in parsed.criteria:
+
+        identity = (
+            criterion.group,
+            normalized(criterion.quote),
+            normalized(criterion.concepts[0]),
+        )
+
+        if identity in seen:
+            continue
+
+        seen.add(identity)
+
         section, excerpt, concept = evidence_for(criterion, resume)
-        hits, total = counts.get(criterion.group, (0, 0))
-        counts[criterion.group] = (hits + int(excerpt is not None), total + 1)
-        evidence.append(dict(group=criterion.group, requirement=criterion.quote, section=section,
-                             excerpt=excerpt, terms_found=[concept] if concept else []))
-    if not any(counts.get(g, (0, 0))[0] for g in ("work", "capability")):
+
+        credit = EVIDENCE_WEIGHTS.get(section, 0) if excerpt else 0
+
+        scores.setdefault(criterion.group, []).append(credit)
+
+        evidence.append(dict(
+            group = criterion.group,
+            requirement = criterion.quote,
+            section = section,
+            excerpt = excerpt,
+            terms_found = [concept] if concept else [],
+        ))
+
+    weights = {
+        "work": 50,
+        "capability": 40,
+    }
+
+    if not any(
+        any(scores.get(group, []))
+        for group in weights
+    ):
         return excluded("evidence")
-    weights = {"work": 35, "capability": 20, "preferred": 10}
-    earned = 35 + sum(weights[g] * hits / total for g, (hits, total) in counts.items())
-    possible = 35 + sum(weights[g] for g in counts)
-    return dict(match_score=None if pending else round(100 * earned / possible, 1),
-                evidence=evidence, checks=checks, pending=pending)
+
+    earned = 0
+    possible = 0
+
+    for group, weight in weights.items():
+        if group in scores:
+            values = scores[group]
+
+            earned += weight * sum(values) / len(values)
+            possible += weight
+
+
+    final_score = earned/possible
+
+    if scores.get("preferred"):
+        preferred = scores["preferred"]
+
+        final_score = (
+            0.90*final_score + 0.10 * sum(preferred) / len(preferred)
+        )
+
+    return dict(
+        match_score = None if pending else round(final_score*100 , 1),
+        evidence=evidence,
+        checks = checks,
+        pending= pending,
+    )
 
 
 PreparationStatus = Literal["awaiting", "incomplete", "ready"]

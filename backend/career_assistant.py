@@ -11,6 +11,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from backend.auth import RegisteredUser, get_current_user
 from backend.database import engine
+from backend.job_location import BrowserZone
 from backend.models import AssistantSavedSearch, CandidateProfile
 from backend.eligibility import Preferences
 from backend.jobs import CatalogueListing, CatalogueSearch, JobMatch, match_candidates, search_jobs
@@ -127,6 +128,7 @@ def assistant_preferences(
 def assistant_search(
     request: AssistantRequest,
     current_user: RegisteredUser = Depends(get_current_user),
+    zone: BrowserZone = "",
 ):
     message = request.message.strip()
     if not message:
@@ -195,14 +197,14 @@ def assistant_search(
     if intent == "recommend":
         matches = match_candidates(current_user, 10, "both", company=filters.company,
                                    location=filters.location, employment_type=filters.employment_type,
-                                   keywords=filters.q)
+                                   keywords=filters.q, zone=zone)
         return AssistantResponse(intent=intent, filters=filters, jobs=[], matches=matches)
 
     if not any(value.strip() for value in filters.model_dump().values()):
         raise HTTPException(422, "Include a role, skill, company, location, or job type.")
 
     search = CatalogueSearch(**filters.model_dump(), mode="keyword", offset=0)
-    rows = search_jobs(search, current_user)
+    rows = search_jobs(search, current_user, zone=zone)
     return AssistantResponse(filters=filters, jobs=rows[:10])
 
 

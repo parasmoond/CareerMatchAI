@@ -15,7 +15,7 @@ from backend.profile import router as profile_router
 from backend.roadmap_engine import router as roadmap_router
 from backend.auth import router as auth_router
 from backend.roadmap_storage import router as roadmap_storage_router
-
+from backend.preference_engine import router as preference_engine_router
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(PROJECT_ROOT / ".env")
 
@@ -46,6 +46,7 @@ app.include_router(assistant_router)
 app.include_router(assistant_chat_router)
 app.include_router(roadmap_router)
 app.include_router(roadmap_storage_router)
+app.include_router(preference_engine_router)
 
 @app.get("/health/live")
 def liveness() -> dict[str, str]:
