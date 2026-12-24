@@ -8,6 +8,7 @@ from sqlalchemy.exc import OperationalError
 
 from backend.auth import RegisteredUser, get_current_user
 from backend.database import engine
+from backend.source_policy import publication_filters
 
 from backend.models import (
     Job,
@@ -260,6 +261,7 @@ def analyze_skill_gap(
                     Job.evidence_criteria,
                 ).where(
                     Job.id == job_id,
+                    *publication_filters(),
                     Job.active.is_(True),
                     Job.is_sample.is_(False),
                 )

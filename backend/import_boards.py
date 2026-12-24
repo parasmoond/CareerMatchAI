@@ -10,6 +10,7 @@ from sqlalchemy.dialects.postgresql import insert
 from backend.database import engine
 from backend.description_text import clean_description
 from backend.models import Job
+from backend.source_policy import require_source
 
 
 BOARDS = ("linkedin", "naukri")
@@ -79,6 +80,7 @@ def normalize(board, post):
 
 
 def fetch(board, query, city, limit):
+    require_source(board)
     from jobspy import scrape_jobs
 
     # Naukri searches India by default. LinkedIn needs an explicit country.
@@ -96,6 +98,7 @@ def fetch(board, query, city, limit):
 
 
 def save(records, seen):
+    require_source("jobspy")
     # Search results are not complete inventories. Never close unseen jobs here.
     rows = [dict(record, last_seen=seen) for record in records]
     stmt = insert(Job).values(rows)
@@ -113,6 +116,7 @@ def save(records, seen):
 
 
 def search_boards(query, city, board, limit, preview=False):
+    require_source(board)
     failures = 0
     for site in BOARDS if board == "both" else (board,):
         seen = datetime.now(timezone.utc)

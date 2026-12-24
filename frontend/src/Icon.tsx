@@ -21,6 +21,7 @@ const paths = {
   work: "M3 7h18v13H3zM9 7V4h6v3M3 11q9 4 18 0M12 12v3",
   office: "M3 21h18M5 21V3h10v18m0-12h4v12M8.5 7h3m-3 4h3m-3 4h3",
   grid: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+  split: "M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM10 3v18M3 9h7M3 15h7",
   list: "M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12",
   sun: "M16.5 12a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5",
   moon: "M20.9 13.2A9 9 0 0 1 10.8 3.1a9 9 0 1 0 10.1 10.1Z",

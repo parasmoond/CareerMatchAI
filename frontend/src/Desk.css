@@ -9,18 +9,18 @@
   border-radius:18px; box-shadow:var(--depth)
 }
 .workspace .desk-banner {
-  --tint:#073635;--glow:#dafaac;--scene:url("/valley-day.webp");
+  --tint:#073635;--glow:#dafaac;--scene:var(--office-studio);
   position:relative; isolation:isolate; overflow:hidden; display:grid; align-content:center;
   gap:19px; min-height:clamp(164px,18cqw,208px);padding:28px clamp(22px,4cqw,52px);
   background:var(--tint);border-radius:21px; color:#fff
 }
-.desk-banner[data-scene=saved] {--tint:#101e43;--glow:#fbd4ac;--scene:url("/valley-night.webp")}
-.desk-banner[data-scene=resume] {--tint:#0d3044;--glow:#aef8dd;--scene:url("/valley-dusk.webp")}
-[data-theme=dark] .desk-banner[data-scene=match] {--tint:#0b2e38;--scene:url("/valley-dusk.webp")}
+.desk-banner[data-scene=saved] {--tint:#101e43;--glow:#fbd4ac;--scene:var(--office-hq)}
+.desk-banner[data-scene=resume] {--tint:#0d3044;--glow:#aef8dd;--scene:var(--office-outlook)}
 [data-theme=winter] .desk-banner {--tint:#123456;--glow:#d6f2ff}
 .desk-view,.desk-banner::after {position:absolute;inset:0;z-index:-1}
-.desk-view {left:16%;background:var(--scene) center 76% / cover no-repeat}
-[data-scene=saved] .desk-view {background-position:center 74%}
+.desk-view {left:16%;background:var(--scene) center 38% / cover no-repeat}
+[data-scene=saved] .desk-view {background-position:center 62%}
+[data-scene=resume] .desk-view {background-position:center 19%}
 [data-theme=winter] .desk-view {filter:saturate(.64) hue-rotate(10deg)}
 .desk-banner::after {
   content:"";background:linear-gradient(96deg,var(--tint) 17%,color-mix(in srgb,var(--tint) 88%,transparent) 30%,transparent 71%),
@@ -66,7 +66,7 @@ html[data-theme] .workspace .quiet-action:not(:disabled):hover {background:var(-
 }
 .desk-tabs button span {font-size:.73rem;font-variant-numeric:tabular-nums;background:var(--edge);color:var(--ink);padding:1px 6px;border-radius:6px}
 .workspace .desk-tabs button[aria-pressed=true] {background:var(--pine);color:#fff;box-shadow:0 2px 5px #0c333624}
-.desk-tabs button[aria-pressed=true] span {background:#ffffff30;color:white}
+.desk-tabs button[aria-pressed=true] span {background:#08161326;color:inherit}
 .workspace .desk-tabs button:hover:not(:disabled) {transform:none}
 
 /* Saved jobs and comparison */

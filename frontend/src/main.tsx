@@ -15,7 +15,7 @@ if (path === "/reset-password" && window.location.hash) {
 
 const root = createRoot(document.getElementById("root")!)
 if (path === "/" && !sessionStorage.getItem(sessionKey)) {
-  document.title = "CareerMatchAI · Find your next role"
+  document.title = "CareerMatchAI · Job search and résumé matching"
   root.render(<StrictMode><Landing /></StrictMode>)
 } else {
   // Keep the signed-in workspace and its effects off the public page.

@@ -10,6 +10,7 @@ from backend.models import JobFeedback
 from backend.eligibility import role_key
 from sqlalchemy import and_
 from backend.job_search import current_embedding
+from backend.usage import UsageLimit
 from backend.models import JobEmbedding
 from backend.resume_matching import get_resume_vector
 from math import isfinite
@@ -26,6 +27,7 @@ from sqlalchemy.dialects.postgresql import insert
 from backend.models import SavedJob
 
 from backend.database import engine
+from backend.source_policy import publication_filters
 from backend.models import Job, ConfirmedResume, CandidateProfile
 from backend.employer_matching import RequirementMatch
 from backend.eligibility import Preferences, ParsedJob, PreparationStatus, evaluate, fingerprint, preparation_status
@@ -73,7 +75,7 @@ def list_jobs(
     current_user: RegisteredUser | None = Depends(catalogue_user),
     zone: BrowserZone = "",
 ) -> list[CatalogueListing]:
-    statement = select(Job.__table__).where(Job.active.is_(True))
+    statement = select(Job.__table__).where(Job.active.is_(True), *publication_filters())
 
     if live_only:
         statement = statement.where(Job.is_sample.is_(False))
@@ -195,6 +197,7 @@ def save_feedback(
             )
             .where(
                 Job.id == data.job_id,
+                *publication_filters(),
                 Job.active.is_(True),
                 Job.is_sample.is_(False),
                 Job.apply_url.is_not(None),
@@ -260,11 +263,12 @@ def match_candidates(current_user, limit, view, explain=False, *, company="", lo
         try:
             vector = get_resume_vector(current_user.id, resume)
             semantic_status = "active" if vector is not None else "no_resume_vector"
-        except EmbeddingUnavailable:
+        except (EmbeddingUnavailable, UsageLimit):
             vector = None
             semantic_status = "provider_unavailable"
 
         query = select(Job.__table__).where(
+            *publication_filters(),
             Job.active.is_(True),
             Job.is_sample.is_(False),
             Job.apply_url.is_not(None),
@@ -485,7 +489,7 @@ def list_saved_jobs(
             Job.description, Job.evidence_criteria,
         )
         .join(SavedJob, SavedJob.job_id == Job.id)
-        .where(SavedJob.user_id == current_user.id)
+        .where(SavedJob.user_id == current_user.id, *publication_filters())
     )
 
     with engine.connect() as connection:
@@ -509,7 +513,7 @@ def save_job(
     with engine.begin() as connection:
         active = connection.scalar(
             select(Job.active)
-            .where(Job.id == job_id, Job.is_sample.is_(False))
+            .where(Job.id == job_id, Job.is_sample.is_(False), *publication_filters())
             .with_for_update()
         )
         if active is None:
@@ -598,6 +602,7 @@ def search_jobs(
                 records = connection.execute(
                     select(Job.__table__).where(
                         Job.id.in_(page_ids),
+                        *publication_filters(),
                         Job.active.is_(True),
                         Job.is_sample.is_(False),
                     )

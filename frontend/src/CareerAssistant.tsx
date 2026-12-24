@@ -29,6 +29,27 @@ type Opening = {
   apply_url: string | null
 }
 
+function OpeningIndex({ jobs }: { jobs: Opening[] }) {
+  if (jobs.length < 3) return null
+  return <label className="answer-index">
+    <span>{jobs.length} roles</span>
+    <select aria-label="Jump to an opening" defaultValue="" onChange={event => {
+      const select = event.currentTarget
+      const list = select.closest(".assistant-openings")!
+      const history = select.closest(".chat-history")!
+      const card = list.querySelectorAll<HTMLElement>(".opening-card")[Number(select.value)]
+      if (!card) return
+      const top = history.scrollTop + card.getBoundingClientRect().top - history.getBoundingClientRect().top
+      history.scrollTo({top:top - 68, behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"})
+      card.focus({preventScroll:true})
+      select.value = ""
+    }}>
+      <option value="" disabled>Jump to a role</option>
+      {jobs.map((job, i) => <option key={job.id} value={i}>{i + 1}. {job.title} · {job.company}</option>)}
+    </select>
+  </label>
+}
+
 type Field = "roles" | "levels" | "preferred_location"
 type Fields = Partial<Record<Field, string[] | string | null>>
 type PreferenceProposal = {
@@ -357,8 +378,8 @@ const result = await request<SearchResult>("/assistant/chat", token, {
 
       {!turns.length && !label && <div className="chat-welcome">
         <AssistantMark />
-        <h2>What’s your <em>next move?</em></h2>
-        <p>Explore openings, compare them with your résumé, or refine your search.</p>
+        <h2>How can I <em>help?</em></h2>
+        <p>Tell me what you’d like to do, or ask why a job matches your résumé.</p>
         <div className="chat-prompts">
           {prompts.map(prompt =>
             <button type="button" className="secondary" key={prompt.title} disabled={busy}
@@ -371,8 +392,8 @@ const result = await request<SearchResult>("/assistant/chat", token, {
       </div>}
       {!turns.length && label && <div className="chat-welcome">
         <AssistantMark />
-        <h2>Plan your <em>next steps.</em></h2>
-        <p>{selectedPlan ? "Review your question, then send it to get guidance for this roadmap." : "Review the question below, then send it to get a plan for this role."}</p>
+        <h2>{selectedPlan ? <>Let’s work on <em>your roadmap.</em></> : <>Build a plan for <em>this role.</em></>}</h2>
+        <p>{selectedPlan ? "Edit the question below or send it as written. I’ll use your roadmap to answer." : "Add how much time you can study each day, then send your request."}</p>
       </div>}
       {turns.map(({ message: question, result, decision, savedPlan }, index) =>
   result.intent === "chat" || result.roadmap_preview ? (
@@ -427,6 +448,7 @@ const result = await request<SearchResult>("/assistant/chat", token, {
           {result.intent === "recommend" ? (
             <div className="assistant-openings">
               {!result.matches?.length && <p>No prepared openings met these filters and your matching preferences.</p>}
+              <OpeningIndex jobs={result.matches?.map(match => match.job) ?? []} />
               {result.matches?.map(match => (
                 <OpeningCard key={match.job.id} job={match.job}>
                   <strong className="opening-status" data-ready={!match.pending}>
@@ -446,6 +468,7 @@ const result = await request<SearchResult>("/assistant/chat", token, {
             <p>No openings matched. You can ask to change or remove a filter.</p>
           ) : (
             <div className="assistant-openings">
+              <OpeningIndex jobs={result.jobs} />
               {result.jobs.map(job => <OpeningCard key={job.id} job={job} />)}
             </div>
           )}

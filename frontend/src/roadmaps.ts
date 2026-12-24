@@ -43,6 +43,7 @@ export type Plan = Summary & Contents
 export type Preview = ChatPreview & Contents & {expires_at: string}
 export type Progress = {
   task_id: number
+  changed: boolean
   completed: boolean
   completed_tasks: number
   total_tasks: number

@@ -34,20 +34,17 @@
 
 /* The landscape is drawn locally, including three different lighting palettes. */
 .learn-banner,.trail-hero,.trail-atlas {
-  --sky:#5fa29a;--light:#f9e7aa;--sun:#fffbce;--far:#8bb9a4;--rock:#366d69;
-  --glacier:#f7f4cc;--ridge:#225a51;--base:#103a33;--flag:#f88c4e;--lime:#deffab;
+  --base:#211924;--lime:#ffcd8b;
   display:grid;position:relative;isolation:isolate;overflow:hidden;border-radius:24px;
   background:var(--base);box-shadow:0 16px 32px -26px #13352c95;color:#fff;
 }
 [data-theme=dark] :is(.learn-banner,.trail-hero,.trail-atlas) {
-  --sky:#1c2856;--light:#ac9cd9;--sun:#e8fffa;--far:#586a94;--rock:#2e436e;
-  --glacier:#c8d9fd;--ridge:#253b62;--base:#102737;--flag:#65ffd4;--lime:#90f1d3
+  --base:#10111c;--lime:#ffbc7a;
 }
 [data-theme=winter] :is(.learn-banner,.trail-hero,.trail-atlas) {
-  --sky:#88c2ee;--light:#ffe3df;--sun:#fffde8;--far:#b6d3ea;--rock:#5184ad;
-  --glacier:#f7fbff;--ridge:#366898;--base:#153657;--flag:#fb6949;--lime:#c3f1ff
+  --base:#153657;--lime:#c3f1ff;
 }
-.learn-summit {position:absolute;right:0;width:65%;height:100%;z-index:-2}
+.learn-banner .learn-studio {background:var(--office-studio) 73% center/cover;position:absolute;right:0;width:65%;height:100%;z-index:-2}
 .learn-banner::before {
   content:"";position:absolute;inset:0;z-index:-1;
   background:linear-gradient(90deg,var(--base) 35%,color-mix(in srgb,var(--base) 91%,transparent) 42%,transparent 75%),
@@ -64,7 +61,7 @@
 .learn-progress {margin-top:25px;width:min(88%,420px);font-size:.9rem;font-variant-numeric:tabular-nums}
 .learn-progress b {font-size:1.1rem;color:var(--lime)}
 .learn-track {height:7px;border-radius:8px;background:#ffffff36;margin-top:8px;overflow:hidden}
-.learn-track i {display:block;height:100%;background:linear-gradient(90deg,#70dbbc,var(--lime));border-radius:8px;transition:width .8s ease-out}
+.learn-track i {display:block;height:100%;background:linear-gradient(90deg,var(--flare),var(--lime));border-radius:8px;transition:width .8s ease-out}
 
 /* Accordion and progress checklist */
 .learn-grid,.learn-empty {display:grid;gap:clamp(18px,2.4cqw,34px);margin-top:26px;align-items:start}
@@ -166,7 +163,7 @@ html:has(.learn-modal[open]) {overflow:hidden}
   .learn-next>*:not(button) {grid-column:1/-1}
   .learn-banner>div {width:68%}
   .learn-banner::before {background:linear-gradient(90deg,var(--base) 36%,color-mix(in srgb,var(--base) 68%,transparent) 65%,transparent)}
-  .learn-summit {width:72%;right:-7%}
+  .learn-banner .learn-studio {width:72%;right:-7%}
 }
 @container learning (max-width:570px) {
   .learn-title {gap:16px;margin-bottom:15px}
@@ -174,7 +171,7 @@ html:has(.learn-modal[open]) {overflow:hidden}
   .learn-title button,.learn-next button {font-size:.83rem;padding:10px;gap:5px}
   .learn-banner {--scene:clamp(142px,43cqw,245px)}
   .learn-banner>div {padding:22px 18px var(--scene);width:100%}
-  .learn-summit {height:var(--scene);width:100%;right:0;bottom:0}
+  .learn-banner .learn-studio {height:var(--scene);width:100%;right:0;bottom:0}
   .learn-banner::before {background:linear-gradient(0deg,transparent calc(var(--scene) * .82),var(--base) var(--scene))}
   .learn-progress {width:100%;margin-top:16px}
   .learn-meta {gap:8px 12px;font-size:.81rem}

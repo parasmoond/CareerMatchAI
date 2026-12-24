@@ -7,12 +7,14 @@ import os
 from collections import defaultdict
 from functools import lru_cache
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import Request
+from backend.usage import UsageLimit, gemini_json
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 
 from backend.database import engine
+from backend.source_policy import publication_filters
 from backend.eligibility import preparation_status
 from backend.job_location import Locality, location_filter
 from backend.models import Job, JobEmbedding
@@ -61,8 +63,7 @@ def embed(value: str) -> list[float]:
     )
 
     try:
-        with urlopen(request, timeout=20) as response:
-            values = json.load(response)["embedding"]["values"]
+        values = gemini_json(request, timeout=20)["embedding"]["values"]
         if len(values) != DIMENSIONS:
             raise ValueError("Unexpected vector dimension")
         vector = [float(item) for item in values]
@@ -89,7 +90,7 @@ def employment_filter(value: str):
 
 
 def active_filters(location: str = "", employment_type: str = "", company: str = ""):
-    conditions = [Job.active.is_(True), Job.is_sample.is_(False)]
+    conditions = [Job.active.is_(True), Job.is_sample.is_(False), *publication_filters()]
     if company.strip():
         conditions.append(
             func.trim(Job.company).istartswith(company.strip(), autoescape=True)
@@ -264,5 +265,5 @@ if __name__ == "__main__":
         parser.error("--limit must be zero or positive")
     try:
         index_jobs(args.limit, args.title, args.job_id, match_ready_only=args.match_ready_only, preview=args.preview)
-    except EmbeddingUnavailable as exc:
+    except (EmbeddingUnavailable, UsageLimit) as exc:
         raise SystemExit(str(exc)) from exc

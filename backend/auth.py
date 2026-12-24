@@ -20,6 +20,8 @@ from sqlalchemy.exc import OperationalError
 from backend.verification_email import send_signup_code
 
 from backend.database import engine
+from backend.config import frontend_origin
+from backend.usage import limit_email
 from backend.models import SignupCode, User
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -48,6 +50,7 @@ def signup_digest(email: str, code: str) -> str:
 @router.post("/signup-code", status_code=202)
 def request_signup_code(request: SignupEmail) -> dict[str, str]:
     email = str(request.email).lower()
+    limit_email(email)
     now = datetime.now(timezone.utc)
     #code generated
     code = f"{secrets.randbelow(1_000_000):06d}"
@@ -108,6 +111,7 @@ def request_signup_code(request: SignupEmail) -> dict[str, str]:
 @router.post("/register", status_code=201, response_model=RegisteredUser)
 def register_account(request: RegisterRequest) -> RegisteredUser:
     email = str(request.email).lower()
+    limit_email(email)
     password = request.password.get_secret_value()
     if not 15 <= len(password) <= 128:
         raise HTTPException(422, "Use a password between 15 and 128 characters.")
@@ -177,6 +181,7 @@ DUMMY_PASSWORD_HASH = password_hasher.hash("unused login timing placeholder")
 @router.post("/login", response_model=LoginResponse)
 def login_account(request: LoginRequest) -> LoginResponse:
     email = str(request.email).lower()
+    limit_email(email)
     password = request.password.get_secret_value()
 
     statement = select(User.id, User.password_hash , User.session_version).where(User.email == email)
@@ -304,8 +309,9 @@ def deliver_reset_link(email: str, link: str, digest: str) -> None:
 
 @router.post("/forgot-password", status_code=202)
 def forgot_password(request: SignupEmail, background: BackgroundTasks):
-    origin = os.environ["FRONTEND_ORIGIN"].rstrip("/")
+    origin = frontend_origin(os.environ)
     email = str(request.email).lower()
+    limit_email(email)
     now = datetime.now(timezone.utc)
     token = secrets.token_urlsafe(32)
     digest = reset_digest(token)

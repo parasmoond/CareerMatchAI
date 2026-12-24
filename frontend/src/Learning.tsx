@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import Summit from "./Summit"
+import TrailFireworks from "./TrailFireworks"
+import SummitCelebration from "./SummitCelebration"
 import TrailMap from "./TrailMap"
 import { duration, learningRequest, savePreview, type Plan, type Summary, type Task, type Progress, type Preview } from "./roadmaps"
 import "./Learning.css"
@@ -25,6 +26,7 @@ type Props = {
   onCoach: (id: number, title: string, question: string) => boolean
 }
 const icons = {
+  lock: "M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3",
   plus: "M12 5v14M5 12h14",
   books: "M4 4v16M9 4v16M14 5l5 15",
   clock: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2",
@@ -263,16 +265,16 @@ function LoadPlan(props: LoadProps) {
   },[data,onSelect])
   if (error) return <div className="learn-panel"><p role="alert">{error}</p><button onClick={()=>select()}>Reload library</button></div>
   if (Array.isArray(data) && !data.length) return <>
-    <div className="learn-banner"><Summit/><div>
+    <div className="learn-banner"><span className="learn-studio" aria-hidden="true"/><div>
       <span className="learn-kicker"><Icon name="compass"/>Personalized learning</span>
-      <h2>From skill gaps<br/>to a study plan.</h2>
-      <p>Pick a role and set your pace. We’ll turn the gaps in your résumé into weekly practice.</p>
+      <h2>Practice for a role<br/>you want.</h2>
+      <p>Choose a job and tell us how much time you have. We’ll plan weekly exercises around the skills the employer asks for.</p>
       <button onClick={create}>Choose a job <Icon name="arrow"/></button>
     </div></div>
     <div className="learn-empty">{([
       ["compass","Choose your target","Find an opening with prepared requirements or start from a skill gap report."],
       ["calendar","Set your schedule","Choose your starting level, weeks and daily study time. Review each task before saving."],
-      ["flag","Track your progress","Check off assignments and ask your assistant for help with the next one."],
+      ["flag","Track your progress","Check off finished tasks. If you get stuck, ask the assistant to walk you through the task."],
     ] as const).map(([icon,title,copy])=><div className="learn-panel" key={title}><Icon name={icon}/><h3>{title}</h3><p>{copy}</p></div>)}</div>
   </>
   if (!data || Array.isArray(data)) return <Loading text="Opening your roadmap…"/>
@@ -287,10 +289,10 @@ function Study({initial,token,onCoach,select}: LoadProps & {initial:Plan}) {
   const [focus,setFocus] = useState<Task>()
   const [reward,setReward] = useState<{week:number; done:number; total:number; id:number}>()
   useEffect(()=>{
-    if (!reward) return
+    if (!reward || plan.status==="completed") return
     const timer = window.setTimeout(()=>setReward(undefined), 4200)
     return ()=>window.clearTimeout(timer)
-  },[reward])
+  },[reward,plan.status])
   function visit(week:number) {
     setOpen(expanded=>new Set(expanded).add(week))
     revealWeek("study-week-"+week)
@@ -303,18 +305,23 @@ function Study({initial,token,onCoach,select}: LoadProps & {initial:Plan}) {
     groups.set(task.week_number,group)
   }
   const next = plan.tasks.find(t=>!t.completed)
+  const lastDone = plan.tasks.filter(t=>t.completed).at(-1)
+  function blockedBy(task:Task) {
+    if (task.completed) return task === lastDone ? "" : "Undo later tasks first"
+    return task === next ? "" : `Finish week ${next?.week_number}, task ${next?.task_order} first`
+  }
   const active = focus && plan.tasks.find(t=>t.id===focus.id)
   const remaining = plan.tasks.filter(t=>!t.completed).reduce((sum,t)=>sum+t.estimated_minutes,0)
   const finished = plan.status === "completed"
   function ask(task?: Task) {
     const question = task
       ? "Walk me through week "+task.week_number+", task "+task.task_order+" of this roadmap. Give me an exercise and a way to check my work."
-      : "Review my progress on this roadmap. What should I focus on next?"
+      : "Review my progress on this roadmap. Which skill needs more practice, and why?"
     if (!onCoach(plan.id,plan.title,question)) setError("Your draft is unchanged. Finish it in Assistant before asking another question.")
     else setFocus(undefined)
   }
   async function toggle(task:Task) {
-    if (!task.id || pending) return
+    if (!task.id || locked || blockedBy(task)) return
     setPending(task.id)
     setError("")
     try {
@@ -323,7 +330,7 @@ function Study({initial,token,onCoach,select}: LoadProps & {initial:Plan}) {
       setPlan({...plan, tasks, completed_tasks:p.completed_tasks,progress_percentage:p.progress_percentage,status:p.roadmap_status})
       const upcoming = tasks.find(t=>!t.completed)
       const week = tasks.filter(t=>t.week_number===task.week_number)
-      setReward(p.completed ? {week:task.week_number,done:week.filter(t=>t.completed).length,total:week.length,id:task.id} : undefined)
+      setReward(p.completed && p.changed !== false ? {week:task.week_number,done:week.filter(t=>t.completed).length,total:week.length,id:task.id} : undefined)
       if (upcoming && next===task) setOpen(s=>new Set(s).add(upcoming.week_number))
       setFocus(undefined)
     } catch (err) { setError(explain(err)) }
@@ -360,15 +367,19 @@ function Study({initial,token,onCoach,select}: LoadProps & {initial:Plan}) {
       </div>
       <TrailMap weeks={plan.duration_weeks} tasks={plan.tasks} visit={visit}/>
     </div>
-    {reward && !active && <div className="trail-reward" key={reward.id} role="status">
+    {reward && finished && <SummitCelebration plan={plan} close={()=>setReward(undefined)}/>}
+    {reward && !finished && <TrailFireworks key={reward.id} level={reward.done===reward.total ? "week" : "task"}/>}
+    {reward && !finished && !active && <div className="trail-reward" key={"reward-"+reward.id} role="status">
       <span aria-hidden="true">
         <svg viewBox="0 0 42 42"><circle cx="21" cy="21" r="19" pathLength="100"
           strokeDasharray={reward.done/reward.total*100+" 100"}/></svg>
         <Icon name={reward.done===reward.total?"flag":"check"}/>
       </span>
-      <b>{finished ? "Summit reached!" : reward.done===reward.total ? "Week "+reward.week+" complete!" :
-        "Week "+reward.week+" · "+reward.done+"/"+reward.total+" tasks"}</b>
-      <button onClick={()=>{setReward(undefined);revealWeek("study-map")}}>View trail</button>
+      <div><b>{reward.done===reward.total ? "Week "+reward.week+" complete!" : "Task complete!"}</b>
+        <div>{reward.done===reward.total && next ?
+          "Week "+next.week_number+" unlocked" : "Week "+reward.week+" · "+reward.done+" of "+reward.total+" tasks"}</div>
+      </div>
+      <button aria-label="Dismiss progress" onClick={()=>setReward(undefined)}><Icon name="close"/></button>
     </div>}
     {error && !active && !confirming && <div className="learn-warning">{alert}<button className="lp-quiet" onClick={()=>setError("")}>Dismiss</button></div>}
     <div className="learn-grid">
@@ -395,8 +406,9 @@ function Study({initial,token,onCoach,select}: LoadProps & {initial:Plan}) {
             </button>
             {open.has(week) && <div className="learn-items">{tasks.map(t=>
               <div className="learn-task" data-done={t.completed} key={t.id}>
-                <button role="checkbox" aria-checked={!!t.completed} aria-label={t.title} className="learn-check" disabled={locked} onClick={()=>toggle(t)}>
-                  {pending===t.id ? "…" : t.completed && <Icon name="check"/>}
+                <button role="checkbox" aria-checked={!!t.completed} aria-label={t.title} className="learn-check"
+                  disabled={locked || !!blockedBy(t)} title={blockedBy(t)} onClick={()=>toggle(t)}>
+                  {pending===t.id ? "…" : t.completed ? <Icon name="check"/> : blockedBy(t) && <Icon name="lock"/>}
                 </button>
                 <button className="learn-task-name" onClick={()=>{setError("");setFocus(t)}}>
                   <span><b>{t.title}</b><small>{t.task_type} · {duration(t.estimated_minutes)}</small></span>
@@ -409,8 +421,8 @@ function Study({initial,token,onCoach,select}: LoadProps & {initial:Plan}) {
       </div>
       <aside className="learn-side">
         <div className="learn-panel learn-next">
-          <div className="learn-kicker"><Icon name="flag"/>{finished ? "Roadmap complete" : "Up next"}</div>
-          <h3>{next ? next.title : "You reached the summit."}</h3>
+          <div className="learn-kicker"><Icon name="flag"/>{finished ? "Roadmap complete" : "Current task"}</div>
+          <h3>{next ? next.title : "All tasks complete."}</h3>
           {next ? <>
             <p>Week {next.week_number} · {next.task_type} · {duration(next.estimated_minutes)}</p>
             <button onClick={()=>{setError("");setFocus(next)}}>Open task <Icon name="arrow"/></button>
@@ -440,7 +452,9 @@ function Study({initial,token,onCoach,select}: LoadProps & {initial:Plan}) {
       </div>
       <div className="learn-row learn-save">
         <button className="lp-quiet" disabled={!!pending} onClick={()=>ask(active)}><Icon name="spark"/>Ask for help</button>
-        <button disabled={locked} onClick={()=>toggle(active)}><Icon name="check"/>{pending?"Saving…":active.completed?"Undo completion":"Mark complete"}</button>
+        <button disabled={locked || !!blockedBy(active)} onClick={()=>toggle(active)}>
+          <Icon name={blockedBy(active)?"lock":"check"}/>{blockedBy(active) || (pending?"Saving…":active.completed?"Undo completion":"Mark complete")}
+        </button>
       </div>
     </Modal>}
     {confirming && <Modal name="Delete roadmap?" close={()=>{if(!pending)setConfirming(false)}}>

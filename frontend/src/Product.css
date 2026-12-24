@@ -65,10 +65,7 @@ html[data-theme] .workspace .chat-heading {background:var(--surface);border-colo
 .workspace .chat-welcome h2 em {font:italic 1.1em Georgia,serif}
 .workspace .chat-welcome .assistant-mark {width:clamp(56px,11vh,94px)}
 .workspace .chat-prompts button {border-radius:14px;font-size:.86rem}
-.workspace .chat-shell :is(.chat-prompts button,.secondary)::after,.workspace .assistant-link::after {opacity:.38;--prism-width:1px}
-.workspace .assistant-link:not(:hover,[aria-current])::after {opacity:.25}
 .workspace .chat-shell .chat-history {line-height:1.65}
-.workspace .chat-composer {--prism-width:1.5px}
 .workspace .chat-shell .job-tools button::after {content:none}
 .workspace .learn-panel {border-color:var(--edge)}
 .workspace .learn-empty h3 {letter-spacing:-.035em}

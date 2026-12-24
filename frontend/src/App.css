@@ -43,8 +43,7 @@ body {
 main { max-width: 1120px; padding: 0 clamp(16px, 4vw, 52px) 64px; }
 header { min-height: 78px; border: 0; }
 .brand { display: inline-flex; align-items: center; gap: 10px; letter-spacing: -.045em; }
-.brand i { width: 29px; height: 29px; border-radius: 9px; background:
-  linear-gradient(135deg, transparent 38%, #bcebc9 39% 49%, transparent 50% 56%, #fff 57% 66%, transparent 67%), #174f49; }
+.brand i { width:29px;height:29px;background:url("/favicon.svg") center / contain no-repeat; }
 .masthead {
   position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: end;
   min-height: clamp(145px, 18vw, 210px); padding: clamp(24px, 4vw, 50px);

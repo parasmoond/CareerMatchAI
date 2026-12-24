@@ -1,0 +1,2 @@
+# Deployment entry point when the API is built from the repository root.
+-r backend/requirements.txt

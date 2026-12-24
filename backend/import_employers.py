@@ -14,6 +14,7 @@ from sqlalchemy.dialects.postgresql import insert
 from backend.database import engine
 from backend.description_text import clean_description
 from backend.models import Job
+from backend.source_policy import SourceDisabled, require_source
 
 
 FEEDS = {"europe": "www.arbeitnow.com", "uk": "www.arbeitnow.co.uk"}
@@ -41,6 +42,9 @@ class DescriptionParser(HTMLParser):
 
 
 def fetch_jobs(host, source):
+    require_source(source)
+    if FEEDS.get(source.removeprefix("arbeitnow:")) != host:
+        raise ValueError("Unexpected feed host.")
     page = 1
     rows = {}
     while True:
@@ -82,6 +86,7 @@ def fetch_jobs(host, source):
 # here python writes rows , insert in postgresql in job table
 def refresh(region, host):
     source = f"arbeitnow:{region}"
+    require_source(source)
     with engine.begin() as connection:
         connection.execute(text("SELECT pg_advisory_xact_lock(hashtext(:source))"), {"source": source})
         rows = fetch_jobs(host, source)
@@ -99,9 +104,13 @@ def refresh(region, host):
 if __name__ == "__main__":
     import sys
     failed = False
+    refreshed = False
     for region, host in FEEDS.items():
         try:
             refresh(region, host)
+            refreshed = True
+        except SourceDisabled as exc:
+            print(exc, file=sys.stderr)
         except HTTPError as exc:
             retry_after = exc.headers.get("Retry-After")
             print(f"{region}: HTTP {exc.code} {exc.reason} at {exc.geturl()}. "
@@ -112,4 +121,4 @@ if __name__ == "__main__":
         except Exception as exc:
             print(f"{region} refresh failed ({type(exc).__name__}). Previous listings preserved.", file=sys.stderr)
             failed = True
-    sys.exit(int(failed))
+    sys.exit(int(failed or not refreshed))

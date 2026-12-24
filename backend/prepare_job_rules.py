@@ -5,12 +5,14 @@ import os
 import re
 import time
 from urllib.error import HTTPError
-from urllib.request import Request, urlopen
+from urllib.request import Request
+from backend.usage import UsageLimit, gemini_json
 
 from pydantic import BaseModel
 from sqlalchemy import select, update
 
 from backend.database import engine
+from backend.source_policy import publication_filters
 from backend.eligibility import Gate, ParsedJob, fingerprint, normalized
 from backend.models import Job
 
@@ -46,7 +48,7 @@ class CoverageReview(BaseModel):
     missing_gates: list[Gate]
 
 
-def request_structured(instructions, data, schema):
+def request_structured(instructions, data, schema, *, output_limit=16384):
     body = dict(systemInstruction={"parts": [{"text": instructions}]},
                 contents=[{"role": "user", "parts": [{"text": data}]}],
                 generationConfig={"responseMimeType": "application/json",
@@ -56,33 +58,11 @@ def request_structured(instructions, data, schema):
         "Content-Type": "application/json", "x-goog-api-key": os.environ["GEMINI_API_KEY"]})
     for attempt in range(3):
         try:
-            with urlopen(req, timeout=90) as response:
-                result = json.load(response)["candidates"][0]
+            result = gemini_json(req, timeout=90, output_limit=output_limit)["candidates"][0]
             break
         except HTTPError as exc:
 
-            if exc.code == 400:
-                try:
-                    error_data = json.loads(
-                        exc.read().decode("utf-8")
-                    )
-
-                    message = error_data.get(
-                        "error", {}
-                    ).get("message", "Unknown error")
-
-                    api_key = os.environ.get("GEMINI_API_KEY")
-                    if api_key:
-                        message = message.replace(api_key, "[REDACTED]")
-
-                    print(
-                        f"Gemini HTTP 400: {message[:1500]}",
-                        flush=True,
-                    )
-
-                except (ValueError, UnicodeError):
-                    print("Could not decode Gemini error.")
-
+            # Provider error bodies can echo submitted text or credentials.
             exc.close()
             if exc.code != 503 or attempt == 2:
                 raise
@@ -132,14 +112,14 @@ def extract(title, description):
 
 
 def save_rules(conn, row, digest, parsed):
-    return conn.execute(update(Job).where(Job.id == row.id, Job.title == row.title,
+    return conn.execute(update(Job).where(*publication_filters(), Job.id == row.id, Job.title == row.title,
                                           Job.description == row.description, Job.active.is_(True)).values(
         evidence_criteria={"fingerprint": digest, "rules": parsed.model_dump()})).rowcount
 
 
 def prepare(limit, title_filters, preview=False, refresh_url=None):
     query = select(Job.id, Job.title, Job.description, Job.evidence_criteria).where(
-        Job.active.is_(True), Job.is_sample.is_(False)).order_by(Job.id)
+        Job.active.is_(True), Job.is_sample.is_(False), *publication_filters()).order_by(Job.id)
     for title_filter in title_filters:
         query = query.where(Job.title.icontains(title_filter, autoescape=True))
     if refresh_url:
@@ -165,8 +145,11 @@ def prepare(limit, title_filters, preview=False, refresh_url=None):
                 print(f"Listing changed during preparation: {row.title}")
                 return failed + 1
             print(f"Prepared {row.id}: {row.title} (complete={parsed.complete})")
+        except UsageLimit as exc:
+            print(exc.detail)
+            return failed + 1
         except Exception as exc:
-            print(f"Skipped {row.id}: {type(exc).__name__}: {exc}")
+            print(f"Skipped {row.id}: {type(exc).__name__}" + (f" HTTP {exc.code}" if isinstance(exc, HTTPError) else ""))
             failed += 1
         processed += 1
         if processed >= limit:

@@ -6,7 +6,9 @@ import LineIcon from "./Icon"
 import "@fontsource-variable/plus-jakarta-sans"
 import "./Landing.css"
 import "./Showcase.css"
+import "./Expedition.css"
 
+const headline = "Find work that fits."
 const year = new Date().getFullYear()
 
 const links = [
@@ -18,13 +20,13 @@ const links = [
 ]
 
 const steps = [
-  ["Start with your résumé", "Upload your résumé and review the skills, projects and experience CareerMatchAI picks out. Edit anything it missed before you save."],
-  ["See why a job fits", "Choose the roles and locations you want. Compare the requirements with your experience and see which details still need your input."],
-  ["Build a learning plan", "Pick an opening, check for gaps in your résumé and turn them into a personal roadmap with practical projects."],
+  ["Review your experience", "Upload a PDF and check the skills, projects and work history we found. Add anything we missed before you save."],
+  ["Check the requirements", "See how your experience compares with the posting. If an employer asks for something your résumé doesn’t cover, like work authorization, you can confirm it yourself."],
+  ["Choose what to practice", "Pick a role and tell us how much time you have. Your roadmap breaks the work into weekly assignments."],
 ]
 
 const conversations = [
-  ["Why does this role fit?", "Your sales dashboard project shows SQL and data visualization, two skills this analyst role asks for. The posting also mentions Python. I couldn’t find an example of that in your résumé."],
+  ["Which requirements do I meet?", "Your sales dashboard shows you can query data in SQL and present it in Tableau. The posting also mentions Python. I couldn’t find an example of that in your résumé."],
   ["How can I show Python skills?", "Try rebuilding your sales report in Python. Read the orders from a CSV, group revenue by month with pandas, then compare your totals with the SQL report."],
   ["What should I put on my résumé?", "Once you’ve built and checked the report, try this bullet. “Built a monthly sales report in Python and validated the results against SQL queries.” Add a measured result if you have one."],
 ]
@@ -43,8 +45,6 @@ const icons = {
   menu: "M3 7h18M3 17h18",
   close: "m5 5 14 14M19 5 5 19",
   check: "m4 12 5 5L20 6",
-  pause: "M9 5v14M15 5v14",
-  play: "M7 4v16l13-8Z",
   plus: "M4 12h16M12 4v16",
   spark: "M10 3q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9Zm9-2v6m-3-3h6",
   file: "M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h5",
@@ -113,8 +113,8 @@ function Navigation() {
 }
 
 const previews = [
-  { role: "Data Analyst", area: "Analytics", score: 88, skills: ["SQL", "Dashboards", "Excel"],
-    evidence: "Your sales dashboard shows how you turned order data into monthly revenue reports.", gap: "Automate a report with Python." },
+  { role: "Data Analyst", area: "Analytics", score: 84, skills: ["SQL", "Tableau", "Dashboards"],
+    evidence: "You queried orders in SQL and built a monthly sales dashboard in Tableau. The analyst role asks for both skills.", gap: "Rebuild the sales report in Python." },
   { role: "UX Designer", area: "Product design", score: 82, skills: ["Figma", "Prototyping", "Research"],
     evidence: "Your onboarding redesign connects interview findings to changes in the signup flow.", gap: "Test the prototype with real users." },
   { role: "Backend Engineer", area: "Engineering", score: 91, skills: ["Python", "REST APIs", "PostgreSQL"],
@@ -142,18 +142,10 @@ function MatchPreview() {
         </div>
         <div className="cm-sample-skills">{item.skills.map(skill => <span key={skill}><Icon name="check"/>{skill}</span>)}</div>
         <h3>Why it fits</h3><p>{item.evidence}</p>
-        <div className="cm-sample-next"><Icon name="path"/><div><h3>Next step</h3><p>{item.gap}</p></div></div>
+        <div className="cm-sample-next"><Icon name="path"/><div><h3>Project to try</h3><p>{item.gap}</p></div></div>
       </div>
     </div>
   </section>
-}
-
-function Sky() {
-  return <div className="cm-sky" aria-hidden="true">
-    {Array.from({ length: 20 }, (_, i) => <i key={i} style={{
-      left: (i * 37 % 99) + "%", bottom: (i * 17 % 75) + "%", animationDelay: -i * 1.73 + "s",
-    }} />)}
-  </div>
 }
 
 const stepIcons = ["file", "target", "path"] as const
@@ -168,12 +160,12 @@ function Example({ step }: { step: number }) {
           <strong>{["Alex Morgan", "Data Analyst", "Python for analytics"][step]}</strong></div>
       </div>
       {step === 0 && <>
-        <b>Project</b><p>Built an interactive sales dashboard using SQL and Tableau.</p>
+        <b>Project</b><p>Queried orders in SQL and built a monthly sales dashboard in Tableau.</p>
         <b>Skills found</b><div className="cm-tags"><span>SQL</span><span>Tableau</span><span>Data visualization</span></div>
         <span className="cm-scan" aria-hidden="true" />
       </>}
       {step === 1 && <div className="cm-score">
-        <div><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" /><circle cx="50" cy="50" r="44" pathLength="100" /></svg><strong>84%</strong></div>
+        <div><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" /><circle cx="50" cy="50" r="44" pathLength="100" strokeDasharray={previews[0].score + " 100"}/></svg><strong>{previews[0].score}%</strong></div>
         <ul><li><Icon name="check" />SQL</li><li><Icon name="check" />Tableau</li><li><Icon name="plus" />Build Python skills</li></ul>
       </div>}
       {step === 2 && <ol>{["Read a CSV in Python", "Group monthly sales", "Validate results with SQL"].map((task, i) =>
@@ -223,9 +215,9 @@ function PreferencesTour() {
   return <section id="preferences" className="cm-personal">
     <div className="cm-section cm-reveal">
       <div className="cm-overlook">
-        <img src="/valley-day.webp" alt="" loading="lazy"/>
+        <img src="/work/studio.webp" srcSet="/work/studio.webp 1600w, /work/studio-4k.webp 3840w" sizes="90vw" alt="" loading="lazy"/>
         <span className="cm-label">Your workspace</span>
-        <h2>A search shaped <br/>by <em>your choices.</em></h2>
+        <h2>Choose what <br/><em>matters to you.</em></h2>
       </div>
       <div className="cm-features">
         {features.map(([icon,title,copy]) => <article key={title}>
@@ -242,8 +234,8 @@ function AssistantPreview() {
     <div className="cm-section cm-reveal">
       <div>
         <span className="cm-label"><Icon name="spark" /> AI assistant</span>
-        <h2>Go beyond <br /><em>the score.</em></h2>
-        <p>Try a question about the sample analyst role. See how the assistant uses your existing work to suggest a project or a stronger résumé bullet.</p>
+        <h2>Ask about <br /><em>a specific role.</em></h2>
+        <p>The analyst posting mentions Python. Alex has used SQL and Tableau. Choose a question to see how Alex could add Python to the same project.</p>
       </div>
       <div className="cm-chat">
         <strong><Icon name="spark" /> Sample conversation</strong>
@@ -259,7 +251,6 @@ function AssistantPreview() {
 
 export default function Landing() {
   const [paused, setPaused] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches)
-  const hero = useRef<HTMLElement>(null)
   const page = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     if (paused) page.current?.querySelector(".cm-wordmark")?.classList.remove("cm-rising")
@@ -277,83 +268,78 @@ export default function Landing() {
         entry.target.classList.add("cm-visible")
         observer.unobserve(entry.target)
       }
-    }, { threshold: .08 })
-    page.current?.querySelectorAll(".cm-reveal, .cm-wordmark").forEach(el => observer.observe(el))
+    }, { threshold: 0 })
+    // Start each example when it arrives, even if the section above it is tall.
+    page.current?.querySelectorAll(".cm-reveal > *, .cm-features article, .cm-tour-heading, .cm-wordmark").forEach(el => observer.observe(el))
     return () => { observer.disconnect(); media.removeEventListener("change", sync) }
   }, [])
-  useEffect(() => {
-    const el = hero.current!
-    if (paused) return
-    const sky = el.querySelector<HTMLElement>(".cm-sky")!
-    let frame = 0
-    let x = 0
-    let y = 0
-    const track = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse") return
-      x = (e.clientX / window.innerWidth - .5) * 28
-      y = (e.clientY / window.innerHeight - .5) * 14
-      if (!frame) frame = requestAnimationFrame(() => {
-        frame = 0
-        sky.style.transform = `translate(${x}px, ${y}px)`
-      })
-    }
-    el.addEventListener("pointermove", track)
-    return () => {
-      el.removeEventListener("pointermove", track)
-      cancelAnimationFrame(frame)
-      sky.style.removeProperty("transform")
-    }
-  }, [paused])
+
   return <div className="cm-home" id="top" data-paused={paused} ref={page}>
     <Navigation />
     <main>
       <div className="cm-cover">
-      <section className="cm-hero" ref={hero}>
-        <img className="cm-view" src="/valley-dusk.webp" alt="" fetchPriority="high" />
-        <Sky />
+      <section className="cm-hero">
+        <img className="cm-view" src="/work/outlook.webp" srcSet="/work/outlook.webp 1600w, /work/outlook-4k.webp 3840w"
+          sizes="100vw" alt="" fetchPriority="high" />
         <span className="cm-shade" aria-hidden="true" />
-        <div className="cm-hero-layout">
-          <div className="cm-copy">
-            <h1>Your next role,<br /><em>within reach.</em></h1>
-            <p>Find jobs that fit your résumé. See which skills employers want and build a plan to learn them.</p>
+        <div className="cm-copy">
+          <h1 aria-label={headline}>{headline.split(" ").map((word, i) =>
+            <Fragment key={word}>{i===2 && <br/>}<span aria-hidden="true">{Array.from(word, (letter, j) =>
+              <b key={j} style={{animationDelay: (i * 4 + j) * 78 + "ms"}}>
+                {letter === "." ? <svg className="cm-glint" viewBox="0 0 32 32" aria-hidden="true">
+                  <path d="M16 0C18 12 20 14 32 16C20 18 18 20 16 32C14 20 12 18 0 16C12 14 14 12 16 0Z"/>
+                </svg> : letter}
+              </b>
+            )}</span></Fragment>
+          )}</h1>
+          <div className="cm-invite">
+            <p>Compare your résumé with real openings.<br/>See which requirements you meet.</p>
             <div>
-              <a className="cm-btn" href="/signup">Get started <Icon name="arrow" /></a>
-              <a className="cm-btn cm-alt" href="#jobs">Browse jobs <Icon name="arrow" /></a>
+              <a className="cm-btn" href="#jobs">Browse jobs <Icon name="arrow" /></a>
+              <a className="cm-btn cm-alt" href="/signup">Create an account <Icon name="arrow" /></a>
             </div>
           </div>
-          <MatchPreview />
         </div>
-        <a className="cm-scroll-cue" href="#jobs" aria-label="Scroll to job search">
+        <a className="cm-scroll-cue" href="#fields" aria-label="Scroll to explore careers">
           <svg width="20" height="24" viewBox="0 0 20 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="m4 6 6 6 6-6" /><path d="m4 12 6 6 6-6" />
           </svg>
         </a>
-        <button className="cm-motion" type="button" aria-label={paused ? "Play animations" : "Pause animations"}
-          onClick={() => setPaused(!paused)}><Icon name={paused ? "play" : "pause"} /></button>
       </section>
       </div>
       <JobExplorer />
+      <section className="cm-evidence">
+        <div className="cm-section cm-reveal">
+          <div><span className="cm-label">Inside a match</span>
+            <h2>What counts as <em>experience?</em></h2>
+            <p>A sales dashboard can show SQL skills. A prototype can show how you test ideas. Browse the examples to see which parts of a project matter for each role.</p>
+            <a className="cm-btn" href="/signup">Check my résumé <Icon name="arrow" /></a>
+          </div>
+          <MatchPreview />
+        </div>
+      </section>
       <Walkthrough />
       <PreferencesTour />
       <AssistantPreview />
       <RoadmapPreview />
       <section id="faq" className="cm-section cm-faq cm-reveal">
-        <div><span className="cm-label">FAQs</span><h2>Common <br /><em>questions.</em></h2></div>
+        <div><span className="cm-label">FAQs</span><h2>Before you <br /><em>apply.</em></h2></div>
         <div>{questions.map(([title, answer]) => <details key={title} name="cm-questions">
           <summary>{title}<Icon name="plus" /></summary><p>{answer}</p>
         </details>)}</div>
       </section>
       <section className="cm-night">
-        <img className="cm-view" loading="lazy" src="/valley-night.webp" alt="" />
-        <span className="cm-meteors" aria-hidden="true" />
-        <div className="cm-reveal"><h2>Where will you <em>go next?</em></h2>
+        <img className="cm-view" loading="lazy" src="/work/headquarters.webp"
+          srcSet="/work/headquarters.webp 1600w, /work/headquarters-4k.webp 3840w" sizes="100vw" alt="" />
+        <div className="cm-reveal"><h2>Have a job<br/>in mind?</h2>
+          <p>Save the opening and compare it with your résumé.</p>
           <a className="cm-btn" href="/signup">Create your account <Icon name="arrow" /></a>
         </div>
       </section>
     </main>
     <footer>
       <div className="cm-foot-links">
-        <div><Brand/><p>Find openings, understand your matches and plan what to learn next.</p></div>
+        <div><Brand/><p>A workspace for your job search, shortlist and learning plans.</p></div>
         <nav aria-label="Find work">
           <strong>Find work</strong>
           <a href="#jobs">Browse openings</a>
@@ -371,11 +357,13 @@ export default function Landing() {
           <a href="/login">Sign in</a>
           <a href="/signup">Create an account</a>
           <a href="/forgot-password">Reset password</a>
+          <a href="/privacy.html">Privacy and AI</a>
+          <a href="https://www.arbeitnow.com/" rel="noreferrer" target="_blank">Arbeitnow job board</a>
         </nav>
       </div>
       <div className="cm-wordmark" aria-hidden="true">
         {Array.from("CareerMatchAI", (letter, index) => (
-          <span key={index} style={{ animationDelay: index * 155 + "ms" }}>{letter}</span>
+          <span key={index} style={{ animationDelay: index * 175 + "ms" }}>{letter}</span>
         ))}
       </div>
       <div className="cm-bar"><span>© {year} CareerMatchAI</span>

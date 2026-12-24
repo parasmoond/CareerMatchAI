@@ -34,7 +34,7 @@ function ImportPdf({ busy, extract }: { busy: string, extract: (event: FormEvent
       <span><b>{file ? file.name : "Drop your résumé here or browse files"}</b>
         <small>{invalid ? "Choose a nonempty PDF up to 5 MiB." : "PDF only · Up to 5 MiB and 10 pages"}</small></span>
     </label>
-    <div><small>Extracting sends the PDF’s text to Gemini. Review the draft before saving.</small>
+    <div><small>Extracting sends the PDF’s text, including contact details, to Gemini. <a href="/privacy.html" target="_blank" rel="noopener noreferrer">Privacy and AI</a></small>
       <button disabled={!!busy || !file || invalid}><Icon name="spark" size={16} />
         {busy.startsWith("Extracting") ? "Extracting…" : "Extract draft"}</button></div>
   </form>

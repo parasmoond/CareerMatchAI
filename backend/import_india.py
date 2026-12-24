@@ -13,6 +13,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from backend.database import engine
 from backend.models import Job
+from backend.source_policy import SourceDisabled, require_source
 from backend.description_text import clean_description
 
 BOARDS = {"sarvam": "Sarvam", "Niural": "Niural", "openai": "OpenAI"}
@@ -41,6 +42,7 @@ def refresh(board, company):
     greenhouse = board in GREENHOUSE
     provider = "greenhouse" if greenhouse else "ashby"
     source = f"{provider}:in:{board.lower()}"
+    require_source(source)
     with engine.begin() as conn:
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtext(:source))"), {"source": source})
         url = (f"https://boards-api.greenhouse.io/v1/boards/{board}/jobs?content=true"
@@ -107,6 +109,10 @@ def main():
     parser.add_argument("--preview", action="store_true", help="Show board results without saving them")
     args = parser.parse_args()
     if args.query is not None:
+        try:
+            require_source(args.board or "both")
+        except SourceDisabled:
+            parser.error("JobSpy board collection is disabled in production.")
         if not args.query or len(args.query) > 160:
             parser.error("--query needs 1-160 characters")
         if args.limit is not None and not 1 <= args.limit <= 50:
@@ -118,13 +124,17 @@ def main():
         parser.error("Board options require --query")
 
     failures = 0
+    refreshed = 0
     for board, company in (BOARDS | GREENHOUSE).items():
         try:
             refresh(board, company)
+            refreshed += 1
+        except SourceDisabled as exc:
+            print(exc, file=sys.stderr)
         except Exception as exc:
-            print(f"{company}: refresh failed ({type(exc).__name__}: {exc}).", file=sys.stderr)
+            print(f"{company}: refresh failed ({type(exc).__name__}).", file=sys.stderr)
             failures += 1
-    return int(bool(failures))
+    return int(bool(failures) or not refreshed)
 
 
 if __name__ == "__main__":

@@ -1,17 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <title>CareerMatchAI</title>
   <defs>
-    <linearGradient id="forest" x2=".8" y2="1" gradientUnits="objectBoundingBox">
-      <stop stop-color="#286253"/><stop offset="1" stop-color="#0c2824"/>
+    <linearGradient id="dawn" x1="14" y1="53" x2="46" y2="12" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ff4862"/><stop offset=".48" stop-color="#ff812b"/><stop offset="1" stop-color="#ffe58d"/>
     </linearGradient>
-    <linearGradient id="leaf" x2="1" y2="1">
-      <stop stop-color="#fdffe7"/><stop offset="1" stop-color="#b7df99"/>
+    <linearGradient id="light" x1="18" y1="35" x2="36" y2="54" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fff3ba"/><stop offset="1" stop-color="#ff9934"/>
     </linearGradient>
   </defs>
-  <rect x="1" y="1" width="62" height="62" rx="15" fill="url(#forest)" stroke="#628473" stroke-width="2"/>
-  <!-- Open C with a clipped diagonal terminal. -->
-  <path fill="url(#leaf)" d="M44 14a21 21 0 1 0 6 32l-7-5a12.5 12.5 0 1 1-5-20z"/>
-  <!-- Northeast compass point, folded along its diagonal. -->
-  <path d="m29 32 24-17-8 26-6-9z" fill="#f5f9d4"/>
-  <path d="m39 32 14-17-8 26z" fill="#8ec79a"/>
+  <rect width="64" height="64" rx="17" fill="#150f16"/>
+  <path d="M36 10A23 23 0 1 0 53 40L42 37A12 12 0 1 1 32 21Z" fill="url(#dawn)"/>
+  <path d="M14 45Q31 53 42 37L53 40C47 57 25 62 14 45Z" fill="url(#light)"/>
+  <path d="M45 6C47 17 49 19 59 21C49 23 47 25 45 36C43 25 41 23 31 21C41 19 43 17 45 6Z" fill="#fff3cc"/>
 </svg>

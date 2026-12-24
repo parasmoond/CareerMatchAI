@@ -2,10 +2,13 @@ import Icon from "./Icon"
 import AuthScenery from "./AuthScenery"
 import { EmailField, PasswordField } from "./AuthFields"
 import ThemeSwitch from "./ThemeSwitch"
+import ProfileMenu from "./ProfileMenu"
+import QuickJump from "./QuickJump"
+import { navIcons, workspacePages as pages } from "./navigation"
 import { startWinterSession } from "./winterWind"
 import OpeningCard from "./OpeningCard"
 import Learning, { type Target } from "./Learning"
-import { useEffect, useRef, useState } from "react"
+import { Fragment, useEffect, useRef, useState } from "react"
 import { SkillGapProvider } from "./SkillGap"
 import type { FormEvent } from "react"
 import "./App.css"
@@ -14,6 +17,7 @@ import "./Auth.css"
 import MatchingPreferences from "./MatchingPreferences"
 import { preferencesRequest } from "./preferences"
 import EmployerJobs from "./EmployerJobs"
+import ResultNavigator from "./ResultNavigator"
 import CareerAssistant, { type AssistantHandle } from "./CareerAssistant"
 import { jobLocationHeaders, sessionKey } from "./session"
 
@@ -95,7 +99,6 @@ function evidenceTerms(match: JobMatch) {
 }
 
 export default function App() {
-  const pages = ["Find jobs", "My matches", "Saved jobs", "My learning", "Assistant", "Résumé"] as const
   const [planId, setPlanId] = useState<number>()
   const [target, setTarget] = useState<Target>()
   function openLearning(id?: number, job?: Target) {
@@ -450,41 +453,46 @@ if (isSignup) {
     )
   }
 
-  const name = resume?.full_name?.trim()
-  const initials = name?.split(/\s+/).slice(0,2).map(word => word[0]).join("").toUpperCase()
-  const navIcons = ["search", "match", "bookmark", "book", "spark", "file"] as const
+  function navigate(item: typeof pages[number]) {
+    setPage(item)
+    window.scrollTo(0,0)
+  }
+  function logout() {
+    if (!dirty || window.confirm("Sign out and discard unsaved edits?")) signOut()
+  }
   return (
     <main data-page={token ? page : undefined} className={token ? "workspace" : "auth-shell"}>
       <header>
         {token ? <strong className="brand"><i aria-hidden="true" />CareerMatchAI</strong>
           : <a className="brand" href="/" aria-label="CareerMatchAI home"><i aria-hidden="true" />CareerMatchAI</a>}
+        {token && <QuickJump saved={savedJobs} navigate={navigate}/>}
         {token && <nav aria-label="Workspace" className="workspace-nav">
-          {pages.map((item, index) => <button key={item} type="button"
+          {pages.map((item, index) => <Fragment key={item}>
+            {item === "Find jobs" && <span className="nav-section">Job search</span>}
+            {item === "My learning" && <span className="nav-section">Career tools</span>}
+            <button type="button"
             className={item === "Assistant" ? "assistant-link" : undefined}
             aria-current={page === item ? "page" : undefined}
-            onClick={() => { setPage(item); window.scrollTo(0, 0) }}>
+            onClick={() => navigate(item)}>
             <Icon name={navIcons[index]} size={20} /><span className="nav-label">{item}</span><span aria-hidden="true" className="nav-short">{["Jobs","Matches","Saved","Learning","Assistant","Résumé"][index]}</span>
             {item === "Saved jobs" && !!savedJobs?.length && <span aria-hidden="true" className="nav-count">{savedJobs.length}</span>}
-          </button>)}
+          </button></Fragment>)}
         </nav>}
         <div className="theme-actions"><ThemeSwitch />
         {token && <div className="profile-strip">
-          <button type="button" className="profile-shortcut" onClick={() => {setPage("Résumé");window.scrollTo(0,0)}}>
-            <span aria-hidden="true">{initials || <Icon name="file" />}</span>
-            <span>{name || "Your profile"}<small>{resume ? "View résumé" : "Add résumé"}</small></span>
-          </button>
-          <button className="secondary account-exit" title="Sign out" aria-label="Sign out" disabled={!!busy} onClick={() => {
-            if (!dirty || window.confirm("Sign out and discard unsaved edits?")) signOut()
-          }}>
+          <ProfileMenu key={token} token={token} resumeName={resume?.full_name?.trim()} navigate={navigate}
+            busy={!!busy} logout={logout} saved={savedJobs?.length ?? 0} skills={resume?.skills.length ?? 0}/>
+          <button className="secondary account-exit" title="Sign out" aria-label="Sign out" disabled={!!busy} onClick={logout}>
             <Icon name="exit" />
           </button>
         </div>}</div>
       </header>
 
       {!token && <AuthScenery signup={isSignup}/>}
+      {token && ["Find jobs", "My matches", "Saved jobs"].includes(page) && <ResultNavigator page={page}/>}
       {token && page === "Find jobs" && <div className="masthead">
-        <div className="mountain-view" aria-hidden="true" />
-        <h1>Find your <em>next role.</em></h1>
+        <div className="office-view" aria-hidden="true" />
+        <h1>Explore <em>openings.</em></h1>
         <button className="hero-assistant" onClick={() => setPage("Assistant")}><Icon name="spark" /> Ask the assistant <Icon name="launch" size={15}/></button>
       </div>}
       {token && page !== "My learning" && <p className={busy ? "activity" : "notice"} role="status" aria-live="polite">{busy || notice}</p>}
@@ -504,7 +512,7 @@ if (isSignup) {
           <p className="auth-intro">{isSignup
             ? verificationEmail
               ? <>Enter the six-digit code sent to <b>{verificationEmail}</b>. It expires in 10 minutes.</>
-              : "We’ll send you a code to verify your email. You’ll choose a password next."
+              : "We’ll email you a six-digit code. Enter it to verify your address and set a password."
             : "Sign in to your CareerMatchAI workspace."}</p>
 
           {verificationEmail ? (
@@ -520,6 +528,7 @@ if (isSignup) {
           ) : (
             <>
               <EmailField signup={isSignup} />
+              {isSignup && <small>For adults aged 18 and over. <a href="/privacy.html" target="_blank" rel="noopener noreferrer">Privacy and AI</a></small>}
               {!isSignup && <PasswordField current />}
             </>
           )}

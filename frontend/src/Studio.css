@@ -1,0 +1,145 @@
+/* Shared typography and photographic collection covers. */
+.workspace header .workspace-nav button {border-radius:13px;transition:background-color .26s,color .26s}
+.workspace header .workspace-nav button[aria-current=page] {box-shadow:none}
+.workspace .masthead,.workspace .desk-banner {border-radius:24px}
+html[data-theme] .workspace :is(.masthead,.desk-banner) h1 {
+  font:560 clamp(2.8rem,5vw,5.3rem)/1.07 var(--sans);letter-spacing:-.068em;word-spacing:.065em;
+}
+html[data-theme] .workspace :is(.masthead,.desk-banner) h1 em {
+  font:inherit;letter-spacing:inherit;background:var(--sunset);background-clip:text;color:transparent;
+}
+html:not([data-theme=winter]) .workspace .desk-banner {--tint:#060606;--glow:#fff}
+html:not([data-theme=winter]) .workspace :is(.office-view,.desk-view) {
+  filter:contrast(1.04) saturate(1.08);
+}
+html:not([data-theme=winter]) .workspace :is(.masthead,.desk-banner):hover :is(.office-view,.desk-view) {
+  filter:saturate(1.16) brightness(1.07);
+}
+html[data-theme] .workspace .masthead .hero-assistant {background:#0e0e0ebf;color:#fff;border-radius:30px;min-height:42px}
+html[data-theme] .workspace .job-query {border-radius:19px;padding:14px 15px}
+.workspace .job-query :is(.filter-toggle,button[type=submit]) {border-radius:13px}
+.workspace .result-bar h2 {font-size:clamp(1.4rem,2.1vw,2.1rem);font-weight:610;letter-spacing:-.048em}
+.workspace .result-cards {gap:18px}
+html:not([data-theme=winter]) .workspace .chat-heading {background:var(--surface)}
+html[data-theme=dark] .workspace :is(.job-query button[type=submit],.desk-tabs button[aria-pressed=true]) {
+  color:#080808;background:linear-gradient(115deg,#ffe19b,#ff9050);
+}
+html[data-theme=dark] .workspace .job-query button[type=submit]:hover {background:#ffc080}
+html[data-theme=dark] .workspace .opening-card .job-tools a {color:#ffbe8d;background:#3b2019}
+html[data-theme=dark] .workspace .opening-card .job-tools a:hover {background:#5a2a19}
+html[data-theme=dark] .workspace .chat-welcome h2 em {color:#ffbc7d}
+html[data-theme] .workspace .opening-card {
+  scroll-margin-block:calc(var(--snow-clearance,0px) + 24px) 100px;
+  border-radius:20px;overflow-wrap:anywhere;
+  background:radial-gradient(ellipse at 10% 0%,color-mix(in srgb,var(--raised) 46%,transparent),transparent 62%),var(--surface);
+}
+html[data-theme] .workspace .opening-card:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+.workspace .opening-card h3 {font-weight:660;letter-spacing:-.035em;word-spacing:.045em}
+.workspace .employer-mark {border-radius:15px;box-shadow:inset 0 1px 0 #fff6,0 5px 9px -6px #10101059}
+html[data-theme] .workspace .opening-card .job-pin {border-radius:50%}
+html[data-theme] .workspace .opening-card .job-pin[aria-pressed=true] {color:var(--accent);background:var(--raised);border-color:transparent}
+html[data-theme] .workspace .opening-card .job-tools a {
+  border-radius:32px;padding-inline:14px;background:var(--inner);min-height:37px;
+  transition:color .25s,background-color .25s;
+}
+html[data-theme] .workspace .opening-card .job-tools a:hover {text-decoration:none;color:white;background:var(--pine)}
+.workspace .job-description {font-size:.95rem;line-height:1.82;overflow-wrap:anywhere}
+.workspace .results-pages {min-height:55px;padding:8px 0 22px}
+.workspace .results-pages button {display:inline-flex;align-items:center;gap:10px;border-radius:30px}
+.workspace .results-pages button svg {rotate:90deg}
+.workspace .results-pages p {width:100%;text-align:center}
+.workspace .results-pages {overflow-anchor:none}
+.workspace:has(.result-dock) {padding-bottom:105px}
+.workspace .result-dock:not([hidden]) {
+  position:fixed;bottom:max(16px,env(safe-area-inset-bottom));z-index:4;left:calc(50% + var(--rail) / 2);translate:-50% 0;
+  display:flex;align-items:center;gap:5px;border-radius:99px;padding:6px;color:white;background:#0c0c0cf5;
+  box-shadow:0 10px 28px #0707074d,inset 0 0 0 1px #d4d1ce47;font:630 .82rem/1 var(--sans)
+}
+html[data-theme] .workspace .result-dock button {
+  padding:0;display:grid;place-items:center;background:#eae7e415;color:#efece9;box-shadow:none;
+  min-height:40px;width:40px;border:0;border-radius:50%;font-size:1.2rem;
+}
+.workspace .result-dock button:not(:last-child) svg {rotate:90deg}
+html[data-theme] .workspace .result-dock button:last-child {background:var(--sunset);color:#111111}
+html[data-theme] .workspace .result-dock button:not(:disabled):hover {color:#fff;background:#3a3a3a;transform:none}
+.workspace .result-dock output {
+  padding:5px 4px 8px;min-width:72px;text-align:center;font-variant-numeric:tabular-nums;
+  background:linear-gradient(90deg,var(--flare) var(--progress),#494348 var(--progress)) center bottom / 82% 2px no-repeat;
+}
+.workspace .chat-history {scrollbar-width:thin;scrollbar-color:var(--contour) transparent;overscroll-behavior:contain;scroll-padding-block:20px}
+html[data-theme] .workspace .chat-shell {background:radial-gradient(ellipse at 50% 0%,var(--raised),transparent 75%),var(--surface)}
+.workspace .chat-welcome h2,.workspace .chat-welcome h2 em {font-family:var(--sans);font-style:normal;font-weight:560;letter-spacing:-.056em;word-spacing:.06em}
+.workspace .assistant-openings {gap:18px}
+.workspace .assistant-openings .answer-index {
+  position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;
+  padding:7px 12px;border-radius:15px;border:1px solid var(--edge);background:var(--surface);
+  color:var(--soft-ink);font-size:.82rem;box-shadow:var(--depth)
+}
+.workspace .answer-index select {min-width:0;width:65%;max-width:18rem;min-height:36px;font-size:.85rem;padding-block:5px}
+html[data-theme] .workspace :is(.learn-banner,.trail-hero) h1 {font-family:var(--sans);font-weight:580;letter-spacing:-.05em}
+@media(min-width:901px) {
+ .workspace .masthead {min-height:clamp(176px,14.25vw,218px);gap:18px}
+ .workspace .opening-card h3 {font-size:clamp(1.13rem,1.42vw,1.44rem)}
+ .workspace .result-cards[data-layout=grid] h3,.workspace .saved-grid h3 {font-size:1.12rem}
+ .workspace .job-topline {gap:17px}
+ .workspace .employer-mark {width:52px;height:52px}
+}
+@media(max-width:900px) {
+ .workspace .result-dock:not([hidden]) {left:50%}
+}
+@media(max-width:670px) {
+ html[data-theme] .workspace :is(.masthead,.desk-banner) h1 {font-size:clamp(1.65rem,7vw,2.7rem)}
+ .workspace .office-view::after {background:linear-gradient(95deg,#1111119e 10%,transparent)}
+ html[data-theme] .workspace .opening-card .job-tools a {padding-inline:7px;background:none}
+ .workspace .job-tools {gap:4px 10px}
+ .workspace .result-cards {gap:13px}
+}
+@media(prefers-reduced-motion:no-preference) {
+ .workspace .result-dock:not([hidden]) {animation:surface-arrive .45s ease-out both}
+}
+
+/* The timeline belongs to each card, including those inside chat's own scroller.
+   Keep the reading zone flat and stable. Only the edges of the viewport tilt. */
+@keyframes pass-card {
+  0% {transform:perspective(1150px) translateY(28px) rotateX(-17deg) scale(.91);opacity:.55}
+  23%,77% {transform:none;opacity:1}
+  100% {transform:perspective(1150px) translateY(-20px) rotateX(14deg) scale(.93);opacity:.58}
+}
+@keyframes passing-light {
+  0%,31%,69%,100% {opacity:0}
+  46%,54% {opacity:1}
+}
+@keyframes passing-beacon {
+  0%,30% {transform:translateY(-95%) scaleY(.12);opacity:0}
+  46%,54% {transform:none;opacity:1}
+  70%,100% {transform:translateY(95%) scaleY(.12);opacity:0}
+}
+@media (prefers-reduced-motion:no-preference) {
+  @supports (animation-timeline:view()) {
+    html[data-theme] .workspace .opening-card {
+      view-timeline-name:--opening;
+      animation:pass-card linear both;
+      animation-timeline:--opening;
+    }
+    .workspace .opening-card::before,.workspace .opening-card::after {
+      content:"";position:absolute;pointer-events:none;
+      animation:passing-light linear both;
+      animation-timeline:--opening;
+    }
+    .workspace .opening-card::before {
+      z-index:-1;inset:-1px;border-radius:inherit;
+      box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--flare) 65%,transparent),
+        0 12px 32px -16px color-mix(in srgb,var(--flare) 42%,transparent);
+      background:linear-gradient(108deg,color-mix(in srgb,var(--flare) 11%,transparent),transparent 48%);
+    }
+    .workspace .opening-card::after {
+      left:-1px;top:35%;width:4px;height:30%;border-radius:8px;
+      background:var(--flare);box-shadow:0 0 14px color-mix(in srgb,var(--flare) 62%,transparent);
+      animation-name:passing-beacon;
+    }
+    html[data-theme] .workspace .opening-card:is(:focus-within,:has([aria-expanded=true],details[open])) {
+      animation:none;
+    }
+  }
+}
+

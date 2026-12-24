@@ -28,22 +28,42 @@ html[data-theme] .workspace :is(.saved-actions,.job-comparison th,.job-compariso
 html[data-theme] .workspace .card details {background:var(--inner);border-color:var(--edge)}
 
 /* The animated layer is only a border. It never covers a label or intercepts clicks. */
-@property --prism-angle {syntax:"<angle>"; inherits:false; initial-value:0deg}
-@keyframes prism { to {--prism-angle:360deg} }
 .assistant-link,.chat-shell button,.chat-composer,.gap-ask {position:relative}
+.workspace {
+  --prism-halo:-4px 2px 15px -5px #00edc785,4px -1px 16px -5px #bd65ff9c;
+}
+[data-theme=light] .workspace,[data-theme=winter] .workspace {
+  --prism-stops:#00a883,#116cff,#7d39ff,#ee188c,#fb6521,#c3b008,#00a883;
+  --prism-halo:-4px 2px 14px -6px #00b48c85,4px -1px 14px -6px #8f42fa99;
+}
+.workspace :is(.assistant-link,.chat-prompts button,.chat-heading button,.gap-ask) {
+  --prism-width:2.5px;
+}
+html[data-theme] .workspace :is(.masthead .hero-assistant,.workspace-nav .assistant-link,.chat-prompts button,.chat-heading button,.chat-composer,.gap-ask) {
+  box-shadow:var(--prism-halo)
+}
+.workspace :is(.chat-composer,.hero-assistant) {--prism-width:3px}
+
 .workspace :is(.assistant-link,.hero-assistant,.chat-shell button,.chat-composer,.gap-ask)::after {
   content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
-  padding:var(--prism-width,1.6px);
-  background:conic-gradient(from var(--prism-angle),#20dcca,#369afa,#9562ff,#fc65b5,#ffa654,#b4ed7d,#20dcca);
+  padding:var(--prism-width,2px);
+  background:conic-gradient(from var(--prism-angle),var(--prism-stops));
   mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
   mask-composite:exclude;
-  animation:prism 5.8s linear infinite;
+  animation:prism 4.6s linear infinite;
 }
-.workspace .chat-shell button::after {opacity:.65}
-.workspace :is(.chat-composer,.hero-assistant) {--prism-width:2px}
+/* A linear sweep keeps the colors spread across the long input border. */
+@keyframes spectrum-flow {to {background-position:360px 0}}
+.workspace .chat-shell .chat-composer::after {
+  background:linear-gradient(105deg,var(--prism-stops)) 0 0 / 360px 100%;
+  animation-name:spectrum-flow;animation-duration:6s;
+}
 .workspace .chat-prompts button:nth-child(2)::after {animation-delay:-2s}
 .workspace .chat-prompts button:nth-child(3)::after {animation-delay:-4s}
-.workspace .chat-shell button:hover::after,.chat-composer:focus-within::after {opacity:1}
+html[data-theme] .workspace :is(.workspace-nav .assistant-link,.masthead .hero-assistant,.chat-prompts button,.chat-heading button,.gap-ask):hover,
+html[data-theme] .workspace .chat-composer:focus-within {
+  box-shadow:-5px 1px 19px -5px #00ccad9e,6px 1px 20px -5px #ac58ffc4
+}
 .workspace :is(.hero-assistant,.assistant-link,.chat-shell button):not(:disabled):hover {
   box-shadow:0 0 12px #70dfff4f,0 4px 22px #9562ff42;
 }
@@ -119,10 +139,8 @@ html[data-theme] .workspace .chat-footer {background:transparent;border:0;paddin
 .chat-thinking span {display:inline-block; color:var(--accent); animation:breathe 1.4s ease-in-out infinite}
 html[data-theme] .workspace .chat-composer {
   background:var(--inner); border:0; border-radius:24px; padding:12px 14px;
-  box-shadow:0 7px 25px #152c4114; transition:box-shadow .35s;
+  transition:box-shadow .35s;
 }
-.workspace .chat-composer::after {opacity:.67}
-html[data-theme] .workspace .chat-composer:focus-within {box-shadow:0 4px 25px #5b92fb40}
 .workspace .chat-composer textarea {
   background:transparent; color:var(--ink); line-height:1.4; height:calc(2.8em + 13px);
   scrollbar-width:thin; scrollbar-color:var(--edge) transparent;
@@ -166,5 +184,5 @@ html[data-theme] .workspace .chat-composer:has(textarea:focus-visible) {outline:
   .chat-saved button {font-size:.75rem;padding-inline:10px}
 }
 @media(prefers-reduced-motion:reduce) {
-  .workspace :is(.assistant-link,.hero-assistant,.chat-shell button,.chat-composer,.gap-ask)::after {animation:none}
+  .workspace :is(.assistant-link,.hero-assistant,.chat-shell button,.chat-shell .chat-composer,.gap-ask)::after {animation:none}
 }

@@ -76,7 +76,13 @@ export function mountFolds(page: HTMLElement) {
     const sizes = sheets.map(sheet => sheet.offsetHeight)
     const scroll = window.scrollY
     const starts = markers.map(marker => marker.getBoundingClientRect().top + scroll)
-    const layout = [height, bar, heroHeight, ...sizes, ...starts].join()
+    const fields = get(".cm-fields")
+    const tiles = Array.from(fields.querySelectorAll<HTMLElement>(".field-tile"))
+    const fieldStart = fields.getBoundingClientRect().top + scroll - height
+    const tileStarts = tiles.map(tile => tile.getBoundingClientRect().top + scroll - height)
+    const night = get(".cm-night")
+    const nightStart = night.getBoundingClientRect().top + scroll - height
+    const layout = [height, innerWidth, bar, heroHeight, fieldStart, nightStart, ...sizes, ...starts].join()
     if (layout === lastLayout) return
     lastLayout = layout
     clear()
@@ -92,27 +98,50 @@ export function mountFolds(page: HTMLElement) {
     deck.style.setProperty("--offset", (pin - bar) + "px")
     deck.style.setProperty("--gap", spacing + "px")
 
-    const start = bar - heroTop
-    const end = start + heroHeight
+    const start = -heroTop
+    const end = start + cover.offsetHeight - heroHeight
     animate(hero, start, end, { transform: [
       "perspective(155vh) rotateX(0deg) scale(1)",
+      "perspective(155vh) rotateX(-15deg) scale(.97)",
       "perspective(155vh) rotateX(-50deg) scale(.86)",
     ] })
     animate(get(".cm-hero .cm-shade"), start, end, { opacity: [0, 1] })
-    animate(get(".cm-copy"), start, end, { transform: ["translateY(0)", "translateY(-65px)"] })
+    const words = page.querySelectorAll(".cm-copy h1 span")
+    const center = (words.length - 1) / 2
+    words.forEach((word, i) => {
+      const drift = (i - center) * 15
+      animate(word, start, start + (end - start) * .76, {
+        transform: ["translate3d(0,0,0) scale(1)", "translate3d(" + drift + "vw,-8vh,0) scale(1.38)"],
+        opacity: [1,.93,0]
+      })
+    })
+    animate(get(".cm-invite"), start, start + (end - start) * .44, { opacity:[1,0] })
     animate(get(".cm-hero .cm-view"), start, end, { transform: ["scale(1)", "scale(1.12)"] })
-    animate(get(".cm-wave"), start, start + heroHeight * .42, { transform: ["scaleY(0)", "scaleY(1)"] })
+    animate(get(".cm-wave"), fieldStart, fieldStart + height * .77, { transform: ["scaleY(0)", "scaleY(1)"] })
 
+    animate(get(".field-intro"), fieldStart, fieldStart + height * .78, {
+      transform:["translate3d(-12%,60px,0) scale(.87)","translate3d(0,0,0) scale(1)"],opacity:[0,1]
+    })
+    tiles.forEach((tile,i) => {
+      const from = tileStarts[i] - height * .05
+      animate(tile.querySelector("span")!, from, from + height * .61, {
+        transform:["translateX(45%)","translateX(0)"],opacity:[0,1]
+      })
+      animate(tile.querySelector("small")!, from, from + height * .52, {
+        transform:["translateY(22px)","translateY(0px)"],opacity:[0,1]
+      })
+    })
+    animate(get(".cm-night .cm-view"), nightStart, nightStart + height, {transform:["scale(1.33)","scale(1)"]})
     sheets.forEach((sheet, i) => {
       const top = pin + i * spacing
       const enter = starts[i] - height
-      const flat = enter + (height - (stack ? top : height * .32)) * .58
+      const flat = enter + (height - (stack ? top : height * .32)) * .87
       animate(sheet.querySelector(".cm-panel")!, enter, flat, { transform: [
-        "perspective(1550px) rotateX(-32deg) scale(.95)",
+        "perspective(1550px) rotateX(-42deg) scale(.88)",
         "perspective(1550px) rotateX(0deg) scale(1)",
       ] })
       animate(sheet.querySelector(".cm-paper")!, enter, flat, { transform: [
-        "translateY(48px) perspective(900px) rotateY(24deg) rotateZ(6deg)",
+        "translateY(100px) perspective(900px) rotateY(42deg) rotateZ(9deg)",
         "translateY(0) perspective(900px) rotateY(0deg) rotateZ(0deg)",
       ] })
       if (!stack || i === sheets.length - 1) return

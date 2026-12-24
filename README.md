@@ -54,7 +54,7 @@ The following PowerShell commands start the development environment. The project
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt pgvector==0.5.1 pypdf==7.2.0 python-multipart==0.0.34
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
@@ -95,6 +95,73 @@ Run from the repository root. The first command fetches employer postings and wr
 Keyword search can show new listings before semantic indexing or eligibility preparation finishes. Set positive daily limits and restart the API to enable background preparation. Job collection runs separately. See [optional board connectors and limitations](backend/BOARD_IMPORTS.md) before using third-party sources.
 
 </details>
+
+## Production configuration
+
+Use separate settings for the website and API. The templates contain no working credentials. Keep real values in the hosting dashboards or an ignored local `.env.production` file.
+
+| Service | Template | Values to supply |
+|---|---|---|
+| Frontend on Vercel | [Website variables](infra/vercel.env.example) | Set `API_ORIGIN` to the public HTTPS address of FastAPI, without a path. |
+| Backend on Railway | [Backend variables](infra/railway.env.example) | Replace `FRONTEND_ORIGIN` with the public website origin. Supply PostgreSQL credentials, a fresh random JWT secret of at least 32 bytes, a Gemini key and one email provider. |
+
+Set `APP_ENV=production` in the hosting dashboard. The production API checks its settings at startup, skips local `.env` loading and leaves scheduled AI work to a separate worker.
+
+### Production permissions and privacy
+
+Read the [production review](docs/production-review.md) before launch. The production template starts with an empty feed list and AI disabled. Configure the same approvals on every importer, API replica and worker. Keep the worker stopped until approval.
+
+### Background worker and usage limits
+
+After migrating the schema, deploy a separate background service from the same repository root. Give it the same database, Gemini key, daily AI budgets and job settings as the API. Set `APP_ENV=production`, use one replica and run `python -m backend.preparation_worker --serve`. It needs no public domain, HTTP health check, email or JWT secrets. Use `python -m backend.preparation_worker --report` with the same environment to check coverage and estimated spend.
+
+The [production template](infra/railway.env.example) uses these starting values.
+
+| Limit | Scope |
+|---|---|
+| 90 requests per minute | Per signed account, or per peer for anonymous traffic |
+| 15 authentication requests per minute | Per peer across authentication POSTs |
+| 5 attempts per minute | Per email across login, signup codes, registration and forgot-password requests |
+| 10 Gemini calls per minute | Per account, including retries and assistant tool turns |
+| $1 estimated total per UTC day | Includes up to $0.25 for background and manual jobs |
+| 10 rule and 30 embedding attempts per UTC day | Worker checks every five minutes, up to three rules and six embeddings per cycle |
+
+Limits use fixed windows in PostgreSQL. A blocked request receives HTTP 429 and a `Retry-After` header. Configure trusted proxy handling before public traffic so unrelated visitors do not share one proxy address. Health checks are exempt. Local development keeps its old behavior unless you set `ENABLE_LIMITS=1` after migrating the local database.
+
+Set `AI_DAILY_CENTS` and `AI_WORKER_DAILY_CENTS` consistently on both services. Missing or zero budgets block those calls. The [usage code](backend/usage.py) reserves estimated input and maximum output costs before each call, then adjusts for reported tokens. Missing usage or failed requests retain the reservation. An expensive request may be declined before the balance reaches zero. Review [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing) whenever rates or models change. These estimates cover only calls through this application. Set provider-side spending controls separately.
+
+### Account emails
+
+- The production template selects `EMAIL_PROVIDER=resend` over HTTPS. Use a [verified sender domain](https://resend.com/docs/dashboard/domains/introduction) for `EMAIL_FROM` and a sending-only `RESEND_API_KEY`. Leave link tracking disabled for account emails.
+- To keep SMTP on a host that [supports outbound SMTP](https://docs.railway.com/networking/outbound-networking), use the alternative SMTP block in the backend template. Port 587 uses STARTTLS and 465 uses TLS from the start. Local development defaults to SMTP.
+- Signup uses a six-digit code valid for ten minutes. Password resets use a single-use link valid for fifteen minutes. The backend sends users to `FRONTEND_ORIGIN/reset-password#token=…`. The website reads the token, clears it from the address bar and submits it to the API with the new password.
+
+To check a filled-in copy of the backend template offline, run the following from the repository root. This checks configuration only and sends no email.
+
+```powershell
+.\.venv\Scripts\python.exe -m backend.config --file .env.production
+```
+
+After deployment, test with an inbox you control. Register using the emailed code, request a reset, verify the link opens your website and confirm only the new password works. A successful API response alone does not confirm delivery.
+
+### Database migrations on Neon
+
+For future releases, use the [direct connection](https://neon.com/docs/connect/connection-pooling) for the intended project, branch and database. Copy the database settings from Neon into an ignored `.env.production` file with `APP_ENV=production`. If the API uses a pooled host, supply the direct hostname as `POSTGRES_DIRECT_HOST`. Use a migration role with permission to create tables and enable the vector extension.
+
+```powershell
+.\.venv\Scripts\python.exe -m backend.migrate_cloud --file .env.production
+```
+
+In a hosting environment with the settings already injected, run `python -m backend.migrate_cloud` once before starting the API. The command verifies the TLS certificate, applies pending Alembic revisions and checks the schema, vector dimensions and cosine distance before committing. It does not import local data. A new database needs a separate job import.
+
+### Production API routing
+
+1. Build the FastAPI service from the repository root with Python 3.14 and `python -m pip install -r requirements.txt`. Apply the database migrations above, then start with `python -m uvicorn backend.main:app --host 0.0.0.0 --port "$PORT" --no-access-log` in a shell that expands the service port. Configure redacted request logging at the proxy.
+2. In Vercel, set the project root to `frontend` and set `API_ORIGIN` to the public HTTPS origin of the API, for example `https://your-service.up.railway.app`. Omit the `/api` path. Use a separate backend for preview deployments. Redeploy the frontend after changing the origin.
+3. On the backend set `FRONTEND_ORIGIN` to the public website origin so password reset emails open the correct site. Keep database, SMTP, JWT and Gemini secrets on the backend.
+4. Check `/api/health/live` and `/api/health/ready` on the deployed website. Expect JSON with `alive` and `ready` respectively. Open `/login` directly and refresh it to check React routing.
+
+The [Vercel configuration](frontend/vercel.mjs) forwards `/api/jobs/search` to `/jobs/search` on FastAPI. Local development still uses the [Vite proxy](frontend/vite.config.ts). A standalone copy of `dist` requires equivalent server routing.
 
 ## Verification
 

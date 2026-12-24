@@ -41,6 +41,15 @@ const emptyFilters: Filters = {
 }
 
 const pageSize = 10
+const layouts = { split: "Split view", list: "List view", grid: "Grid view" }
+type Layout = keyof typeof layouts
+const wideScreen = "(min-width: 1140px)"
+
+function matchingStatus(job: Opening) {
+  return <span className="opening-status" data-ready={job.preparation_status === "ready"}>
+    {preparationLabels[job.preparation_status]}
+  </span>
+}
 
 type Props = {
   token: string
@@ -53,16 +62,34 @@ type Props = {
 export default function EmployerJobs({ token, revision, disabled, saved, onSave }: Props) {
   const [filtersOpen, setFiltersOpen] = useState(false)
   const formRef = useRef<HTMLFormElement>(null)
-  const [layout, setLayout] = useState(() => {
-    try { return localStorage.getItem("careermatchai.layout") === "grid" ? "grid" : "list" } catch { return "list" }
+  const [layout, setLayout] = useState<Layout>(() => {
+    try {
+      const stored = localStorage.getItem("careermatchai.layout")
+      if (stored === "grid" || stored === "list") return stored
+    } catch { /* Storage may be unavailable. */ }
+    return "split"
   })
+  const [wide, setWide] = useState(() => matchMedia(wideScreen).matches)
+  const [selectedId, setSelectedId] = useState<string>()
+  const view = !wide && layout === "split" ? "list" : layout
+  useEffect(() => {
+    const query = matchMedia(wideScreen)
+    const resize = () => setWide(query.matches)
+    query.addEventListener("change", resize)
+    return () => query.removeEventListener("change", resize)
+  }, [])
   const [appliedFilters, setAppliedFilters] = useState<Filters>(emptyFilters)
   const [request, setRequest] = useState({ filters: emptyFilters, start: 0, revision })
   const [jobs, setJobs] = useState<Opening[] | null>(null)
+  const selected = jobs?.find(job => job.id === selectedId) ?? jobs?.[0]
   const [offset, setOffset] = useState(0)
+  const more = useRef<HTMLButtonElement>(null)
   const [hasNext, setHasNext] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
+
+  const appending = request.revision === revision && request.start > 0
+  const searching = loading && !appending
 
   useEffect(() => {
     const controller = new AbortController()
@@ -88,15 +115,22 @@ export default function EmployerJobs({ token, revision, disabled, saved, onSave 
         }
         const rows: Opening[] = await response.json()
         if (controller.signal.aborted) return
-        setJobs(rows.slice(0, pageSize))
+        if (!start) setSelectedId(undefined)
+        setJobs(previous => {
+          const merged = new Map((start ? previous : [])?.map(job => [job.id, job]))
+          for (const job of rows.slice(0, pageSize)) merged.set(job.id, job)
+          return [...merged.values()]
+        })
         setHasNext(rows.length > pageSize)
         setOffset(start)
         setAppliedFilters(filters)
       } catch (err) {
         if (!controller.signal.aborted) {
-          setJobs(null)
-          setHasNext(false)
-          setOffset(0)
+          if (!start) {
+            setJobs(null)
+            setHasNext(false)
+            setOffset(0)
+          }
           setError(err instanceof Error ? err.message : "Could not load jobs.")
         }
       } finally {
@@ -106,6 +140,21 @@ export default function EmployerJobs({ token, revision, disabled, saved, onSave 
     void browse()
     return () => controller.abort()
   }, [token, request, revision])
+
+  // Prefetch one more page for plain browsing, then wait for an explicit
+  // request. Never spend an extra semantic search on a scroll event.
+  useEffect(() => {
+    const button = more.current
+    if (!button || offset || !hasNext || loading || error ||
+        (appliedFilters.q && appliedFilters.mode !== "keyword")) return
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return
+      observer.disconnect()
+      setRequest({ filters: appliedFilters, start: pageSize, revision })
+    }, {rootMargin: "0px 0px 320px"})
+    observer.observe(button)
+    return () => observer.disconnect()
+  }, [appliedFilters, offset, hasNext, loading, error, revision])
 
   function load(filters: Filters, start: number) {
     setRequest({ filters, start, revision })
@@ -132,10 +181,6 @@ export default function EmployerJobs({ token, revision, disabled, saved, onSave 
     setFiltersOpen(false)
     load(emptyFilters, 0)
   }
-  function changePage(direction: number) {
-    load(appliedFilters, offset + pageSize * direction)
-    formRef.current?.scrollIntoView({block:"start"})
-  }
 
   return (
     <section className="card job-directory catalogue" aria-labelledby="find-jobs-heading">
@@ -150,8 +195,8 @@ export default function EmployerJobs({ token, revision, disabled, saved, onSave 
         </label>
         <button type="button" className="filter-toggle" aria-expanded={filtersOpen} aria-controls="more-filters"
           onClick={() => setFiltersOpen(!filtersOpen)}><Icon name="sliders"/> Filters{extra > 0 && <b>{extra}</b>}</button>
-        <button type="submit" className={loading ? "working" : ""} disabled={loading}>
-          {loading ? "Searching…" : "Search jobs"}
+        <button type="submit" className={searching ? "working" : ""} disabled={searching}>
+          {searching ? "Searching…" : "Search jobs"}
         </button>
         <div id="more-filters" hidden={!filtersOpen}>
           <label>Company<input name="company" maxLength={160} placeholder="Company name" /></label>
@@ -166,25 +211,25 @@ export default function EmployerJobs({ token, revision, disabled, saved, onSave 
         </div>
       </form>
       <div className="result-bar">
-        <h2 id="find-jobs-heading">{filtered ? "Search results" : "Explore openings"}</h2>
+        <h2 id="find-jobs-heading">{filtered ? "Search results" : "All jobs"}</h2>
         {filtered && <button type="button" className="clear-query" onClick={clear}>Clear search <Icon name="close" size={15}/></button>}
         <div className="results-info" role="status">
-          {!loading && !!jobs?.length && <>
+          {!searching && !!jobs?.length && <>
             {jobs[0].priority_location && <span><Icon name="pin" size={15}/>{jobs[0].priority_location} first</span>}
-            <span>{offset + 1}–{offset + jobs.length}</span>
+            <span>{jobs.length} shown</span>
           </>}
         </div>
         <div className="layout-choice" role="group" aria-label="Job layout">
-          {(["list","grid"] as const).map(type =>
-            <button key={type} type="button" aria-pressed={layout === type} aria-label={type === "grid" ? "Grid view" : "List view"}
+          {(Object.keys(layouts) as Layout[]).filter(type => wide || type !== "split").map(type =>
+            <button key={type} type="button" aria-pressed={view === type} aria-label={layouts[type]} title={layouts[type]}
               onClick={() => {
                 setLayout(type)
                 try { localStorage.setItem("careermatchai.layout", type) } catch { /* Keep this view in memory. */ }
               }}><Icon name={type} /></button>)}
         </div>
       </div>
-      {error && <p role="alert">{error}</p>}
-      {loading && <div className="catalogue-loading" role="status">
+      {error && !appending && <p role="alert">{error}</p>}
+      {searching && <div className="catalogue-loading" role="status">
         <span className="auth-sr">Loading openings…</span>
         {[1, 2, 3].map(i => <div key={i} className="opening-placeholder" aria-hidden="true"><i /><i /><i /></div>)}
       </div>}
@@ -195,20 +240,27 @@ export default function EmployerJobs({ token, revision, disabled, saved, onSave 
           <button onClick={clear}>See all openings</button>
         </div>
       )}
-      {!loading && <div className="result-cards" data-layout={layout}>
-        {jobs?.map(job => {
-          const pinned = saved?.some(row => row.id === job.id) ?? false
-          return <OpeningCard job={job} key={job.id} saved={pinned} disabled={disabled}
-            onSave={() => onSave(job.id, pinned)}
-            status={<span className="opening-status" data-ready={job.preparation_status === "ready"}>{preparationLabels[job.preparation_status]}</span>} />
-        })}
+      {!searching && selected && <div className={view === "split" ? "job-split" : undefined}>
+        <div className="result-cards" data-layout={view}>
+          {jobs?.map(job => {
+            const pinned = saved?.some(row => row.id === job.id) ?? false
+            return <OpeningCard job={job} key={job.id} saved={pinned} disabled={disabled}
+              onSave={() => onSave(job.id, pinned)}
+              pick={view === "split" ? () => setSelectedId(job.id) : undefined}
+              selected={selected.id === job.id} status={matchingStatus(job)} />
+          })}
+        </div>
+        {view === "split" && <aside id="opening-preview" className="opening-preview" tabIndex={-1} aria-label="Selected opening">
+          <span className="auth-sr" role="status">{selected.title} at {selected.company}</span>
+          <OpeningCard key={selected.id} job={selected} preview status={matchingStatus(selected)} />
+        </aside>}
       </div>}
-      {!loading && (offset > 0 || hasNext) && <nav className="results-pages" aria-label="Job results">
-        <button type="button" className="secondary" disabled={!offset} onClick={() => changePage(-1)}>
-          <Icon name="left" /> Previous</button>
-        <span>Page {offset / pageSize + 1}</span>
-        <button type="button" className="secondary" disabled={!hasNext} onClick={() => changePage(1)}>
-          Next <Icon name="right" /></button>
+      {!searching && !!jobs?.length && <nav className="results-pages" aria-label="Job results">
+        {error && <p role="alert">{error}</p>}
+        {hasNext ? <button type="button" ref={more} className="secondary" disabled={loading}
+          onClick={() => load(appliedFilters, offset + pageSize)}>
+          {loading ? "Loading more…" : error ? "Try again" : "Load more jobs"}
+          <Icon name="right" /></button> : <span role="status">End of results</span>}
       </nav>}
     </section>
   )

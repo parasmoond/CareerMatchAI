@@ -1,5 +1,20 @@
 * { box-sizing: border-box; }
 
+:root {
+  --office-district: url("/work/district.webp");
+  --office-hq: url("/work/headquarters.webp");
+  --office-studio: url("/work/studio.webp");
+  --office-outlook: url("/work/outlook.webp");
+}
+@media (min-width:1601px), (min-resolution:1.5dppx) {
+  :root {
+    --office-district: url("/work/district-4k.webp");
+    --office-hq: url("/work/headquarters-4k.webp");
+    --office-studio: url("/work/studio-4k.webp");
+    --office-outlook: url("/work/outlook-4k.webp");
+  }
+}
+
 body {
   margin: 0;
   background: #f4f6f2;
@@ -15,3 +30,8 @@ button:disabled { opacity: .55; cursor: default; }
   outline: 3px solid #327d70;
   outline-offset: 3px;
 }
+
+/* Shared by the public demo and the signed-in assistant. */
+@property --prism-angle {syntax:"<angle>"; inherits:false; initial-value:0deg}
+@keyframes prism { to {--prism-angle:360deg} }
+:root {--prism-stops:#00f5c4,#2b9fff,#a06aff,#ff58ad,#ff9445,#e3fc56,#00f5c4}

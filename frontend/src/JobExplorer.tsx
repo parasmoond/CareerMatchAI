@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import FieldGallery from "./FieldGallery"
 import Icon from "./Icon"
 import { jobLocationHeaders } from "./session"
 
@@ -42,6 +43,7 @@ export default function JobExplorer() {
   const section = useRef<HTMLElement>(null)
   const board = useRef<HTMLDivElement>(null)
   const form = useRef<HTMLFormElement>(null)
+  const touch = useRef<{x:number; y:number} | null>(null)
   const [request, setRequest] = useState<Search | null>(null)
   const [result, setResult] = useState<{request: Search; jobs: Opening[] | null} | null>(null)
   const [selected, setSelected] = useState<Opening[]>([])
@@ -102,13 +104,29 @@ export default function JobExplorer() {
     browse({ ...initial })
   }
 
-  return <section className="cm-discover" id="jobs" ref={section}>
+  function turnPage(direction: number) {
+    if (loading || comparing || !jobs || (direction > 0 ? jobs.length <= pageSize : !search.offset)) return
+    browse({ ...search, offset: search.offset + direction * pageSize })
+  }
+
+  function chooseField(q: string) {
+    const input = form.current!.elements.namedItem("q") as HTMLInputElement
+    form.current!.reset()
+    input.value = q
+    setComparing(false)
+    setRequest({ ...initial, q })
+    section.current?.scrollIntoView({ block: "start" })
+    input.focus({ preventScroll: true })
+  }
+  return <>
+    <FieldGallery choose={chooseField} />
+    <section className="cm-discover" id="jobs" ref={section}>
     <span className="cm-wave" aria-hidden="true" />
     <div className="cm-section cm-reveal">
       <div className="cm-discover-copy">
         <span className="cm-label"><Icon name="search" /> Find jobs</span>
-        <h2>See who’s <em>hiring.</em></h2>
-        <p>Search by role, company or location. Pick two openings to compare them side by side.</p>
+        <h2>Compare <em>openings.</em></h2>
+        <p>Search by role, company or location. Select two jobs to compare locations, work arrangements and employment types.</p>
         <form ref={form} role="search" aria-label="Browse jobs" onSubmit={e => {
           e.preventDefault()
           const values = new FormData(e.currentTarget)
@@ -122,16 +140,28 @@ export default function JobExplorer() {
         </form>
       </div>
       <div className="cm-board" ref={board} aria-label="Job results" role="region" aria-busy={loading}
-        data-empty={!showComparisonTools}>
+        data-empty={!showComparisonTools}
+        onTouchStart={e => {
+          const point = e.touches[0]
+          touch.current = e.touches.length === 1 ? { x: point.clientX, y: point.clientY } : null
+        }}
+        onTouchCancel={() => { touch.current = null }}
+        onTouchEnd={e => {
+          if (!touch.current) return
+          const dx = e.changedTouches[0].clientX - touch.current.x
+          const dy = e.changedTouches[0].clientY - touch.current.y
+          touch.current = null
+          if (Math.abs(dx) > Math.max(65, Math.abs(dy) * 2)) turnPage(dx < 0 ? 1 : -1)
+        }}>
         <div className="cm-board-head">
           <strong aria-live="polite">{comparing ? "Compare roles" : "Open positions"}
             {!comparing && !loading && !!jobs?.length && <small>Page {page}</small>}
           </strong>
           {!comparing && (loading || search.offset > 0 || (jobs && jobs.length > pageSize)) && <div>
             <button disabled={loading || !search.offset} aria-label="Previous jobs"
-              onClick={() => browse({...search, offset: search.offset - pageSize})}><Icon name="left"/></button>
+              onClick={() => turnPage(-1)}><Icon name="left"/></button>
             <button disabled={loading || !jobs || jobs.length <= pageSize} aria-label="Next jobs"
-              onClick={() => browse({...search, offset: search.offset + pageSize})}><Icon name="right"/></button>
+              onClick={() => turnPage(1)}><Icon name="right"/></button>
           </div>}
         </div>
         {comparing ? <Comparison jobs={selected}/> : loading ? (
@@ -177,4 +207,5 @@ export default function JobExplorer() {
       </div>
     </div>
   </section>
+  </>
 }

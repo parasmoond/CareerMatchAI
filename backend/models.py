@@ -1,9 +1,11 @@
 from datetime import datetime
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     DateTime,
     ForeignKey,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -16,6 +18,14 @@ from pgvector.sqlalchemy import Vector
 
 class Base(DeclarativeBase):
     pass
+
+
+class UsageCounter(Base):
+    __tablename__ = "usage_counters"
+
+    expires_at: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    bucket: Mapped[str] = mapped_column(String(96), primary_key=True)
+    amount: Mapped[int] = mapped_column(BigInteger)
 
 
 class User(Base):
@@ -31,6 +41,15 @@ class User(Base):
         DateTime(timezone=True),
         server_default=func.now(),
     )
+
+
+class AccountSettings(Base):
+    """Cosmetic account details stay out of matching and model prompts."""
+    __tablename__ = "account_settings"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    display_name: Mapped[str | None] = mapped_column(String(80))
+    photo: Mapped[bytes | None] = mapped_column(LargeBinary)
 
 
 class CandidateProfile(Base):

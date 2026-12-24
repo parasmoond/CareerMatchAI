@@ -1,0 +1,86 @@
+/* Neutral surfaces keep photography and feedback indicators in focus. */
+:root[data-theme] {
+  --ink:#171717;--soft-ink:#555;--canvas:#faf6f3;--edge:#deddd8;
+  --surface:#fff;--field:#fafaf9;--inner:#fcf4ef;--raised:#f9ede5;
+  --pine:#a63313;--accent:#a43618;--strong:#101010;--danger:#9d2248;
+  --muted:var(--soft-ink);--line:var(--edge);--panel:var(--surface);
+  --contour:#a94a26;--tint:#e5dfd4;
+  --bubble:linear-gradient(110deg,#962735,#bd4212);
+  --glow-a:#ebe9e2;--glow-b:#ecebe6;--glow-c:#e9e7df;
+  --depth:0 8px 24px -14px #0002,0 1px 3px #00000008;
+  --surface-shadow:var(--depth);
+  --rail-tone:linear-gradient(150deg,#fff 50%,#fff5eb);
+  --rail-text:#21151e;--rail-muted:#554954;--rail-border:#e9ded8;
+  --rail-control:#fcf8f6;--rail-hover:#ffebdd;--rail-focus:#a43618;
+  --selection:linear-gradient(110deg,#ffe4a9,#ff9466);
+  --halo:none;
+  --flare:#fa6725;--sunset:linear-gradient(110deg,#ffe199,#ff945b);
+}
+:root[data-theme=dark] {
+  --ink:#f7f6f3;--soft-ink:#c9c2c8;--canvas:#000;--edge:#2b2b2b;
+  --surface:#131114;--field:#090909;--inner:#1d181b;--raised:#2a1f22;
+  --pine:#ae361b;--accent:#ffb47c;--strong:#fbfaf6;--danger:#ffac9e;--contour:#ffad68;
+  --tint:#393833;--bubble:linear-gradient(110deg,#96311c,#833555);
+  --glow-a:#181818;--glow-b:#151515;--glow-c:#151515;
+  --depth:0 12px 26px -18px #0009,inset 0 1px #ffffff07;
+  --rail-text:#f8f8f6;--rail-muted:#c3c5c3;--rail-border:#373937;
+  --rail-control:#1b1719;--rail-hover:#33201d;--rail-focus:#ffd59e;
+  --rail-tone:linear-gradient(142deg,#0d0d0d,black 58%);
+}
+:root[data-theme=winter] {
+  --flare:#4399ed;--sunset:linear-gradient(120deg,#d7f6ff,#a3c9ff);
+  --ink:#142847;--soft-ink:#39577e;--accent:#245a92;--pine:#26588d;--strong:#1c416e;
+  --surface:#f6fbffed;--inner:#e8f2ff;--raised:#deecff;--field:#f5faff;--edge:#b6d0ed;
+  --bubble:linear-gradient(116deg,#195382,#455ca7);
+  --glow-a:#88d7ff6b;--glow-b:#c2b2ff82;--glow-c:#9cd3ff4d;
+  --rail-text:#fff;--rail-muted:#daedff;--rail-border:#55708a;
+  --rail-control:#254661;--rail-hover:#345d79;--rail-focus:#b5f5ff;
+  --rail-tone:linear-gradient(164deg,#173b60,#1b3358 60%,#2b365e);
+  --selection:linear-gradient(120deg,#d7f6ff,#bcd7ff);
+}
+html[data-theme]:not([data-theme=winter]) body:has(.workspace) {
+  background:var(--halo),var(--canvas);background-attachment:fixed;
+}
+html[data-theme] main.workspace>header {
+  background:var(--rail-tone);color:var(--rail-text);box-shadow:inset -1px 0 var(--rail-border);
+}
+.workspace header .workspace-nav button {color:var(--rail-muted)}
+.workspace header .workspace-nav button:hover:not([aria-current]),
+.workspace header .profile-strip button:hover {background:var(--rail-hover);color:var(--rail-text)}
+.workspace header .profile-strip {border-color:var(--rail-border)}
+.workspace header .profile-strip :is(.profile-shortcut,.account-exit) {color:var(--rail-text)}
+@media(max-width:900px) {
+  html[data-theme] main.workspace>header {box-shadow:inset 0 -1px var(--rail-border)}
+}
+.workspace header .workspace-nav button[aria-current=page] {
+  color:#171717;background:var(--selection);box-shadow:0 6px 24px -10px #8b8b8b57,inset 0 1px #ffffff6b
+}
+.workspace header button[aria-current] .nav-count {color:#1c1c1c;background:#ffffff52}
+.workspace header .brand,html[data-theme] .workspace header .appearance {color:var(--rail-text)}
+html[data-theme] .workspace header .appearance-select,.workspace header .appearance-select option {
+  color:var(--rail-text);background-color:var(--rail-control);border-color:var(--rail-border)
+}
+html[data-theme] .workspace :is(input,textarea)::placeholder {color:var(--soft-ink);opacity:1}
+html[data-theme=winter] .workspace .desk-banner {--tint:#163456;--glow:#cef2ff}
+html[data-theme=winter] .workspace .masthead h1 em {color:#d4ecff}
+.workspace .office-view,.workspace .desk-view,.auth-scene:before {filter:saturate(1.12) contrast(1.035)}
+html[data-theme] .workspace :is(.opening-card,.desk-panel,.learn-week,.learn-panel,.job-query) {
+  background:linear-gradient(120deg,var(--surface) 48%,color-mix(in srgb,var(--inner) 58%,var(--surface)));
+  box-shadow:var(--depth);
+}
+html[data-theme] .workspace .opening-card:is(:hover,:focus-within) {box-shadow:0 14px 32px -19px #00000026;border-color:var(--contour)}
+html[data-theme=dark] .workspace .opening-card:is(:hover,:focus-within) {box-shadow:0 12px 34px -14px #0009}
+html[data-theme] .workspace .job-query button[type=submit],
+html[data-theme] .workspace .desk-tabs button[aria-pressed=true] {background:var(--bubble);color:#fff}
+html[data-theme=winter] .workspace :is(.learn-banner,.trail-hero,.trail-atlas) {
+  --sky:#689ee5;--light:#b7efff;--sun:#fffde8;--far:#b1bfe9;--rock:#5184ad;--glacier:#f7fbff;--ridge:#366898;--base:#153657;--lime:#cbf2ff
+}
+html[data-theme] .workspace .chat-welcome h2 em {color:var(--accent)}
+html[data-theme=dark] .workspace .chat-welcome h2 em {color:#ffb878}
+html[data-theme] .workspace .chat-shell .chat-question {background:var(--bubble);color:white}
+html[data-theme] .workspace :is(button,input,textarea,select,summary):focus-visible {outline:3px solid var(--contour);outline-offset:3px}
+html[data-theme] .workspace header :is(button,select):focus-visible {outline-color:var(--rail-focus)}
+@media(prefers-reduced-motion:no-preference) {
+  .workspace :is(.desk-view,.office-view) {transition:filter .45s ease}
+  .workspace :is(.desk-banner,.masthead):hover :is(.desk-view,.office-view) {filter:contrast(1.04) saturate(1.22) brightness(1.06)}
+}

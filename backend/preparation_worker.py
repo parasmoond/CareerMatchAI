@@ -5,6 +5,8 @@ from datetime import datetime, timedelta, timezone
 import logging
 import os
 import re
+import signal
+import time
 from threading import Event
 from urllib.error import HTTPError
 
@@ -15,6 +17,9 @@ from backend.eligibility import contains, fingerprint, preparation_status, role_
 from backend.job_search import EmbeddingUnavailable, active_filters, current_embedding, index_jobs
 from backend.models import CandidateProfile, Job, JobEmbedding, JobSearchInterest, PreparationAttempt as Attempt
 from backend.prepare_job_rules import extract, save_rules
+from backend.config import ai_permitted, limit as setting, validate_limits
+from backend.models import UsageCounter
+from backend.usage import UsageLimit, enabled
 
 
 log = logging.getLogger("uvicorn.error")
@@ -98,6 +103,13 @@ def report():
     print(f"Incomplete rules:              {c['incomplete']}")
     print(f"Ready for both:                {c['both']} / {eligible}")
     print(f"Ready but need embeddings:     {c['ready'] - c['both']}")
+    if enabled():
+        end = (int(time.time()) // 86400 + 1) * 86400
+        with engine.connect() as conn:
+            for name, key in (("all", "AI_DAILY_CENTS"), ("worker", "AI_WORKER_DAILY_CENTS")):
+                spent = conn.scalar(select(UsageCounter.amount).where(
+                    UsageCounter.bucket == "budget:" + name, UsageCounter.expires_at == end))
+                print(f"Estimated AI usage ({name}, UTC): ${(spent or 0)/1e9:.5f} / ${setting(key)/100:.2f}")
 
 
 def allowance(conn, embedding, limit, now):
@@ -116,6 +128,8 @@ def allowance(conn, embedding, limit, now):
         return 0, "daily attempt limit reached"
     for row in rows:
         age = now - row.started_at
+        if row.state == prefix + "budget" and row.started_at >= midnight:
+            return 0, "AI budget reached for this UTC day"
         if row.state == prefix + "running" and age < timedelta(minutes=15):
             return 0, "another attempt is running"
         if row.state in ("provider_error", "embed:error") and age < timedelta(hours=1):
@@ -205,6 +219,12 @@ def process(claim, embedding):
                 state = ("saved" if parsed.complete else "incomplete") if saved else "stale"
                 finish(conn, attempt, state)
             return state
+    except UsageLimit as exc:
+        if exc.status_code == 429:
+            state = "embed:budget" if embedding else "budget"
+        else:
+            state = "embed:error" if embedding else "provider_error"
+        log.warning("Paused job preparation: %s", exc.detail)
     except (EmbeddingUnavailable, OSError, HTTPError) as exc:
         state = "embed:error" if embedding else "provider_error"
         cause = exc.__cause__ or exc
@@ -247,21 +267,22 @@ def batch(embedding, requested, limit, stop, preview=False, manual=False):
             print(f"  {state}: {title}", flush=True)
         else:
             log.info("Job preparation %s: %s", state, title)
-        if state in ("provider_error", "embed:error"):
+        if state in ("provider_error", "embed:error", "budget", "embed:budget"):
             break
     return results
 
 
 def run(stop: Event, daily_limit: int, embedding_limit: int):
-    """Called by the existing FastAPI lifespan in backend.main."""
+    """Standalone in production, embedded in the development API."""
+    interval = setting("JOB_WORKER_INTERVAL_SECONDS")
     while not stop.is_set():
-        if os.getenv("GEMINI_API_KEY"):
+        if os.getenv("GEMINI_API_KEY") and ai_permitted():
             for embedding, size, limit in ((False, 3, daily_limit), (True, 6, embedding_limit)):
                 try:
                     batch(embedding, size, limit, stop)
-                except Exception:
-                    log.exception("Catalogue worker cycle failed (embedding=%s)", embedding)
-        stop.wait(300)
+                except Exception as exc:
+                    log.error("Catalogue worker cycle failed (embedding=%s, %s)", embedding, type(exc).__name__)
+        stop.wait(interval)
 
 
 def main():
@@ -270,26 +291,41 @@ def main():
     mode.add_argument("--report", action="store_true", help="Count current coverage (default)")
     mode.add_argument("--preview", action="store_true", help="Show selections without writes or API calls")
     mode.add_argument("--run", action="store_true", help="Process a bounded batch with Gemini")
+    mode.add_argument("--serve", action="store_true", help="Run as a separate long-lived worker")
     parser.add_argument("--rules", type=int, default=3)
     parser.add_argument("--embeddings", type=int, default=6)
     args = parser.parse_args()
     if min(args.rules, args.embeddings) < 0:
         parser.error("Use non-negative batch sizes. Zero skips that stage.")
-    if not (args.preview or args.run):
+    validate_limits(os.environ)
+    if not (args.preview or args.run or args.serve):
         report()
         return 0
-    if args.run and not os.getenv("GEMINI_API_KEY"):
+    if (args.run or args.serve) and not os.getenv("GEMINI_API_KEY"):
         parser.error("GEMINI_API_KEY is missing.")
+    if (args.run or args.serve) and not ai_permitted():
+        parser.error("Review Gemini data use before enabling GEMINI_DATA_USE_APPROVED.")
     rule_limit = int(os.getenv("JOB_PREP_DAILY_LIMIT", "10"))
     embed_limit = int(os.getenv("JOB_EMBED_DAILY_LIMIT", str(rule_limit)))
     stop = Event()
+    if args.serve:
+        if min(rule_limit, embed_limit) < 0 or not (rule_limit or embed_limit):
+            parser.error("Set at least one positive job attempt limit and no negative limits.")
+        if enabled() and not (setting("AI_DAILY_CENTS") and setting("AI_WORKER_DAILY_CENTS")):
+            parser.error("Set positive daily AI and worker budgets before starting the worker.")
+        logging.basicConfig(level=logging.INFO)
+        for signum in (signal.SIGINT, signal.SIGTERM):
+            signal.signal(signum, lambda *_: stop.set())
+        log.info("Catalogue worker started. UTC daily caps: %s rules, %s embeddings.", rule_limit, embed_limit)
+        run(stop, rule_limit, embed_limit)
+        return 0
     results = batch(False, args.rules, rule_limit, stop, args.preview, True)
     # Re-plan after extraction so newly completed jobs can immediately get vectors.
     results.update(batch(True, args.embeddings, embed_limit, stop, args.preview, True))
     if args.run:
         print("Attempts:", dict(results))
         report()
-    return int(any(results[key] for key in ("failed", "provider_error", "embed:error")))
+    return int(any(results[key] for key in ("failed", "provider_error", "embed:error", "budget", "embed:budget")))
 
 
 if __name__ == "__main__":

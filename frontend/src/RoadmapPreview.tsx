@@ -16,8 +16,8 @@ export default function RoadmapPreview() {
       <div className="cm-study-copy">
         <span className="cm-label"><Icon name="book"/> My learning</span>
         <h2>Turn a skill gap <br/>into <em>a project.</em></h2>
-        <p>Choose a job, your starting level and the time you have each day. Your roadmap breaks the work into weekly assignments you can check off as you go.</p>
-        <p>Try this sample plan for a data analyst who knows SQL and wants to learn Python.</p>
+        <p>Alex already knows how to build a sales report in SQL. Over three weeks, Alex will recreate it in Python and check that the totals agree.</p>
+        <p>Check off a task to watch the route advance. Your own plan starts with a job, your skill level and the time you have each day.</p>
         <a className="cm-btn" href="/signup">Build my roadmap <Icon name="right"/></a>
       </div>
       <div className="cm-plan">
@@ -32,6 +32,7 @@ export default function RoadmapPreview() {
           <progress value={done.length} max={projects.length} aria-label="Sample roadmap progress" />
           {projects.map(({name,detail},i) => <label key={name}>
             <input id={"sample-week-" + (i + 1)} type="checkbox" checked={done.includes(i)}
+              disabled={i > done.length || i < done.length - 1}
               onChange={e => setDone(e.target.checked ? [...done,i] : done.filter(n => n !== i))} />
             <span><small>Week {i + 1}</small><b>{name}</b>{detail}</span>
           </label>)}

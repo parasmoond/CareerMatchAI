@@ -25,8 +25,19 @@ main.workspace {
 }
 .workspace header .workspace-nav button:hover:not([aria-current]) {color:white; background:#ffffff12; transform:none}
 .workspace header .workspace-nav button[aria-current=page] {background:#cef3b2;color:#103635;font-weight:700}
-.workspace-nav button:nth-child(3) {margin-bottom:22px;position:relative}
-.workspace-nav button:nth-child(3)::before {content:""; position:absolute;bottom:-14px;left:10px;right:10px;height:1px;background:#ffffff21}
+.workspace-nav .nav-section {
+  margin:0 13px 5px; color:var(--rail-muted); font-size:.68rem; font-weight:700;
+  letter-spacing:.13em; text-transform:uppercase;
+}
+.workspace-nav button + .nav-section {margin-top:18px}
+@media(min-width:901px) {
+  .workspace > header {gap:24px}
+}
+@media(min-width:901px) and (max-height:820px) {
+  .workspace > header {gap:16px;padding-block:20px 14px}
+  .workspace header .workspace-nav button {min-height:41px;padding-block:8px}
+  .workspace-nav button + .nav-section {margin-top:10px}
+}
 .workspace-nav .nav-count {margin-left:auto; font-size:.72rem; padding:3px 7px; background:#8ebbac32; border-radius:6px}
 .workspace .theme-actions {margin-top:auto;gap:18px}
 .appearance {position:relative;display:flex;align-items:center;color:inherit;flex:1}
@@ -48,9 +59,8 @@ main.workspace {
   align-items:flex-start;flex-direction:column;justify-content:center;gap:16px;padding:24px 4%;
   min-height:clamp(164px,13vw,208px);margin-bottom:20px;border-radius:20px;
 }
-.mountain-view { position:absolute;z-index:-1;inset:0;
-  background:linear-gradient(90deg,#062f35f5 0%,#0b393bbd 37%,#102e3b20 80%),url("/valley-day.webp") center 83% / cover; }
-[data-theme=dark] .mountain-view {background-image:linear-gradient(90deg,#071d2df2,#0d274799 45%,transparent),url("/valley-night.webp")}
+.office-view { position:absolute;z-index:-1;inset:0;
+  background:linear-gradient(95deg,#060506 1%,#060506bd 49%,#0605068c 68%,transparent 86%),var(--office-district) center 47% / cover; }
 .workspace .masthead h1 {font:650 clamp(2.05rem,3.6vw,3.85rem)/1.1 var(--sans);letter-spacing:-.045em;word-spacing:.045em;color:#fff}
 .workspace .masthead h1 em {font:italic 1.14em/1 Georgia,serif;color:#d7f9b9;letter-spacing:-.05em}
 .workspace .hero-assistant {position:relative; display:flex;align-items:center;justify-content:center; gap:8px; padding:9px 15px;
@@ -64,7 +74,7 @@ main.workspace {
   .workspace header .brand {padding-left:0}
   .workspace header .workspace-nav {grid-area:2/1/3/-1;display:flex;overflow-x:auto;flex-wrap:nowrap;padding:3px;scrollbar-width:thin}
   .workspace header .workspace-nav button {width:auto;min-height:40px;flex:none;white-space:nowrap;padding:8px 10px;gap:7px;font-size:.8rem;margin:0}
-  .workspace-nav button:nth-child(3)::before,.workspace .profile-shortcut,.workspace-nav .nav-count {display:none}
+  .workspace-nav .nav-section,.workspace .profile-shortcut,.workspace-nav .nav-count {display:none}
   .workspace .profile-strip {width:auto;border:0;padding:0}
   .workspace .theme-actions {margin:0;flex-wrap:nowrap;gap:6px}
   .workspace .appearance select.appearance-select {min-height:36px;min-width:96px;padding:6px 4px 6px 31px}
@@ -72,7 +82,7 @@ main.workspace {
   .workspace .masthead {padding-inline:6%;min-height:150px}
 }
 @media(max-width:600px) {
-  .mountain-view::after {content:"";position:absolute;inset:0;background:linear-gradient(180deg,#03232d99,#03232d55 42%,transparent 72%)}
+  .office-view::after {content:"";position:absolute;inset:0;background:linear-gradient(180deg,#03232d99,#03232d55 42%,transparent 72%)}
   .workspace .masthead {padding:24px 20px;min-height:144px;margin-bottom:14px}
   .workspace .masthead h1 {font-size:clamp(1.7rem,7.8vw,2.5rem)}
   .workspace .hero-assistant {font-size:.75rem;padding:9px 13px}
@@ -228,7 +238,7 @@ main.workspace {
 .workspace header :focus-visible { outline-color:#d6ebad; }
 .workspace .opening-card:focus-within { border-color:#85aa90; }
 @media (prefers-reduced-motion:no-preference) {
-  .mountain-view { animation: landscape-settle 4.2s cubic-bezier(.18,.7,.22,1) both; }
+  .office-view { animation: landscape-settle 4.2s cubic-bezier(.18,.7,.22,1) both; }
   .workspace .masthead h1, .auth-shell .email-card { animation: surface-arrive 1.1s cubic-bezier(.16,.8,.24,1) both; }
   .workspace > div:not([hidden]):has(> .card) { animation: surface-arrive .95s cubic-bezier(.16,.8,.24,1); }
   .workspace details[open] > :not(summary) { animation: surface-arrive .65s ease-out; }

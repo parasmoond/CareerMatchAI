@@ -77,6 +77,15 @@ class CoverageTests(unittest.TestCase):
         self.assertEqual(self.batch(), {"saved": 1})
         self.assertEqual(self.batch(True), {"embed:saved": 1})
 
+    def test_exhausted_budget_pauses_lane_until_tomorrow(self):
+        self.extract.side_effect = worker.UsageLimit(429, "Daily budget reached")
+        self.assertEqual(self.batch(), {"budget": 1})
+        self.assertFalse(self.batch())
+        self.extract.assert_called_once()
+        self.clock += timedelta(days=1)
+        self.extract.side_effect = None
+        self.assertEqual(self.batch(), {"saved": 2})
+
     def test_recent_search_first_then_ready_first(self):
         with self.db.begin() as conn:
             conn.execute(insert(JobSearchInterest).values(

@@ -1,5 +1,9 @@
 # CareerMatchAI India job searches
 
+Production disables the JobSpy connector, including previews. The following
+commands are for authorized development testing only. See the
+[source review](../docs/production-review.md) before using any feed.
+
 Run these commands in PowerShell from the MyJobs folder. The board importer uses
 [JobSpy](https://pypi.org/project/python-jobspy/1.5.0/) to read public listings.
 It is a third-party scraper. Check your permission to collect and display each

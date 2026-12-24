@@ -1,21 +1,21 @@
-/* The horizon stays below the intro. Forms and scenery use separate grid columns. */
+/* Keep the form and introduction clear of the brightest windows. */
 html[data-theme] main.auth-shell {
   --inset: max(5vw, (100vw - 1420px)/2);
-  --scene: url("/valley-dusk.webp");
-  --glass: #f8fcf9f7;
-  --button: linear-gradient(112deg,#07564d,#13695a);
-  max-width:none; min-height:100svh; color:var(--ink); background:#061e2b;
+  --scene: var(--office-district);
+  --glass: #fcf9f6f7;
+  --button: var(--bubble);
+  max-width:none; min-height:100svh; color:var(--ink); background:#0c0c0c;
   padding:var(--snow-clearance,0px) var(--inset) clamp(44px,9vh,110px);
   display:grid; grid-template-columns:minmax(0,1fr) clamp(416px,37vw,502px);
   grid-template-rows:auto 1fr; gap:14px 6vw;
   position:relative; isolation:isolate;
 }
 html[data-theme=dark] main.auth-shell {
-  --scene:url("/valley-night.webp"); --glass:#0e222dee;
-  --button:linear-gradient(115deg,#c7f8ab,#80eac6); --action-ink:#082a26;
+  --scene:var(--office-hq); --glass:#111111ee;
+  --button:var(--sunset); --action-ink:#141414;
 }
 html[data-theme=winter] main.auth-shell {
-  --scene:url("/workspace-mountains.jpg"); --glass:#f0f9fff5;
+  --scene:var(--office-district); --glass:#f0f9fff5;
   --button:linear-gradient(115deg,#18425d,#286586);
 }
 .auth-shell header {
@@ -23,44 +23,44 @@ html[data-theme=winter] main.auth-shell {
   display:flex; justify-content:space-between; align-items:center;
 }
 html[data-theme] .auth-shell header .brand {
-  color:#f0fff7;text-decoration:none;font-weight:750;font-size:1.36rem;letter-spacing:-.05em;
+  color:#fefbf8;text-decoration:none;font-weight:750;font-size:1.36rem;letter-spacing:-.05em;
 }
 .auth-shell .brand i {
   background:url("/favicon.svg") center / contain no-repeat;width:36px;height:36px;
-  box-shadow:0 2px 22px #6cf2bc23;
+  box-shadow:0 2px 22px #cfccc923;
 }
 .auth-shell .appearance {flex:none}
-.auth-shell .appearance svg {color:#cceedf}
+.auth-shell .appearance svg {color:#dfdcd9}
 .auth-shell header .appearance select.appearance-select {
-  width:125px; color:#eefcf6; border:1px solid #def3ef45; background:#0d303edd;
+  width:125px; color:#fbf8f5; border:1px solid #f0edea45; background:#171717dd;
   min-height:42px; border-radius:12px;
 }
 .auth-shell .winter-controls {flex:none}
 .auth-scene {
   display:flex;align-items:flex-start;
   padding-top:clamp(48px,11svh,144px);
-  color:#f5fcfa;
+  color:#fdfaf7;
 }
 .auth-scene::before, .auth-scene::after {
   content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
 }
 .auth-scene::before {
-  background:var(--scene) 50% bottom / cover no-repeat;transform:scaleX(-1);
+  background:var(--scene) center / cover no-repeat;
 }
 .auth-scene::after {
-  background:linear-gradient(180deg,#031923ef 0%,#051f2ed6 22%,#03172578 46%,transparent 75%,#03152040),
-    linear-gradient(95deg,#081a2826,transparent 46%,#02182666);
+  background:linear-gradient(180deg,#06060699 0%,#0d0d0d50 20%,#0e0e0e99 55%,transparent 75%,#09090940),
+    linear-gradient(95deg,#080808db,#0b0b0ba3 36%,transparent 73%);
 }
 [data-theme=winter] .auth-scene::after {
-  background:linear-gradient(180deg,#092034f0,#0b2d47b0 32%,#153d5e38 74%),linear-gradient(110deg,#0a2d4680,transparent);
+  background:linear-gradient(180deg,#141414f0,#1b1b1bb0 32%,#25252538 74%),linear-gradient(110deg,#1b1b1b80,transparent);
 }
-.auth-scene p {margin:0 0 24px;font-size:clamp(2.8rem,5.4vw,5.7rem);font-weight:680;letter-spacing:-.06em;line-height:1.08}
+.auth-scene p {margin:0 0 24px;font-size:clamp(2.8rem,5.4vw,5.7rem);font-weight:550;letter-spacing:-.06em;word-spacing:.07em;line-height:1.08}
 .auth-scene em {
-  display:block;font:italic 1.15em/1.08 Georgia,serif;letter-spacing:-.052em;color:#c3f6b2;
+  display:block;font:inherit;letter-spacing:-.052em;color:#e1dedb;
   padding-bottom:.2em;margin-bottom:-.2em;
-  background:linear-gradient(115deg,#dcf9a9,#8decc6);background-clip:text;-webkit-text-fill-color:transparent;
+  background:linear-gradient(115deg,#ffdfb7,#ffac86);background-clip:text;-webkit-text-fill-color:transparent;
 }
-.auth-scene span {display:block;max-width:23em;font-size:clamp(1rem,1.23vw,1.24rem);color:#f2fafb;line-height:1.7;text-wrap:pretty;text-shadow:0 2px 15px #041423}
+.auth-scene span {display:block;max-width:23em;font-size:clamp(1rem,1.23vw,1.24rem);color:#fbf8f5;line-height:1.7;text-wrap:pretty;text-shadow:0 2px 15px #0c0c0c}
 @media(prefers-reduced-motion:no-preference) {
   .auth-scene > div {animation:surface-arrive .95s ease-out both}
 }
@@ -69,13 +69,13 @@ html[data-theme] main.auth-shell .card.email-card {
   width:100%;max-width:none;min-width:0;position:relative;
   margin:0; padding:clamp(28px,3.1vw,46px);gap:19px;grid-template-columns:minmax(0,1fr);
   color:var(--ink);background:var(--glass);backdrop-filter:blur(18px);
-  border:1px solid #e6fff538; border-radius:28px;
-  box-shadow:0 30px 90px -18px #01111c99,0 5px 16px #061a251c,inset 0 1px #ffffff24;
+  border:1px solid #fbf8f538; border-radius:28px;
+  box-shadow:0 30px 90px -18px #0a0a0a99,0 5px 16px #0f0f0f1c,inset 0 1px #ffffff24;
 }
 .auth-symbol {
   display:grid;place-items:center;width:52px;height:52px;border-radius:16px;
   background:var(--raised);color:var(--accent);border:1px solid var(--edge);
-  box-shadow:0 2px 5px #123d3710, inset 0 1px #fff3;
+  box-shadow:0 2px 5px #22222210, inset 0 1px #fff3;
 }
 .email-card h1 {margin:0;font-size:clamp(1.9rem,2.6vw,2.4rem);line-height:1.15;letter-spacing:-.055em;font-weight:740;text-wrap:balance}
 .email-card .auth-intro {margin:-10px 0 4px;color:var(--soft-ink);line-height:1.6;overflow-wrap:anywhere;font-size:.94rem}
@@ -103,7 +103,7 @@ html[data-theme] main.auth-shell .card.email-card {
 .email-card .auth-input input::placeholder {color:var(--soft-ink);font-size:.94rem}
 .email-card .auth-input input[name=password],.email-card .auth-input input[name=confirm] {padding-right:47px}
 .email-card .auth-input input[name=code] {padding-inline:8px;font-size:1.24rem;font-weight:650;letter-spacing:.5em;text-indent:.5em;text-align:center;font-variant-numeric:tabular-nums}
-.email-card .auth-input input[name=code]::placeholder {font-size:inherit;opacity:.58}
+.email-card .auth-input input[name=code]::placeholder {font-size:inherit;opacity:1}
 .email-card .auth-input input:focus-visible {
   border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 15%,transparent);
   outline:2px solid transparent;
@@ -132,7 +132,7 @@ html[data-theme] .auth-shell .email-card .auth-submit {
   width:100%;min-height:52px;margin-top:4px;background:var(--button);color:var(--action-ink,white);
   display:flex;justify-content:center;align-items:center;gap:12px;
   border-radius:12px;border:none;font-size:.94rem;font-weight:720;
-  box-shadow:0 7px 16px #022a2821,inset 0 1px #ffffff36;
+  box-shadow:0 7px 16px #16161621,inset 0 1px #ffffff36;
 }
 .auth-submit svg {transition:transform .25s}
 .auth-submit:hover svg {transform:translateX(4px)}
@@ -161,7 +161,7 @@ html[data-theme] .auth-shell .email-card .auth-submit {
   .auth-scene {padding:0;grid-area:1 / 1;pointer-events:none}
   .auth-scene > div {display:none}
   .auth-scene::before {background-position:45% bottom}
-  .auth-scene::after {background:linear-gradient(#041e2bec,#08273575 40%,#04182426)}
+  .auth-scene::after {background:linear-gradient(#0c0c0cec,#15151575 40%,#0e0e0e26)}
   html[data-theme] main.auth-shell .card.email-card {grid-area:2/1;align-self:center;width:min(100%,460px);padding:clamp(23px,5vw,36px);margin-block:22px 6vh}
   html[data-theme] main.auth-shell header .brand {font-size:1.04rem;gap:7px}
   .auth-shell .brand i {width:29px;height:29px}

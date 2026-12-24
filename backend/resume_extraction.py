@@ -1,7 +1,8 @@
 import json
 import os
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import Request
+from backend.usage import gemini_json
 
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict
@@ -58,8 +59,7 @@ def extract_draft(text: str) -> ResumeDraft:
     )
 
     try:
-        with urlopen(request, timeout=90) as response:
-            result = json.load(response)
+        result = gemini_json(request, timeout=90)
     except HTTPError as exc:
         if exc.code == 503:
             raise HTTPException(

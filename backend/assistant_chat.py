@@ -2,7 +2,8 @@ import json
 import os
 from typing import Literal
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import Request
+from backend.usage import gemini_json
 from backend.skill_gap import analyze_skill_gap
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, ValidationError
@@ -20,6 +21,7 @@ from backend.career_assistant import (
     get_my_preferences,
 )
 from backend.database import engine
+from backend.source_policy import publication_filters
 from backend.job_location import BrowserZone
 from backend.jobs import (
     CatalogueListing,
@@ -383,8 +385,7 @@ def gemini_turn(contents, *, allow_tools):
         method="POST",
     )
     try:
-        with urlopen(req, timeout=35) as response:
-            data = json.load(response)
+        data = gemini_json(req, timeout=35)
     except HTTPError as exc:
         raise HTTPException(
             503, f"Gemini returned HTTP {exc.code}. Please try again shortly."
@@ -516,7 +517,7 @@ def run_tool(name, args, user, result, *, zone=""):
         with engine.connect() as conn:
             row = conn.execute(
                 select(Job.id, Job.title, Job.company, Job.location, Job.description)
-                .where(Job.id == job_id, Job.active.is_(True), Job.is_sample.is_(False))
+                .where(Job.id == job_id, Job.active.is_(True), Job.is_sample.is_(False), *publication_filters())
             ).mappings().one_or_none()
         if row is None:
             return {"available": False, "message": "This opening is no longer available."}

@@ -1,10 +1,10 @@
 export default function AuthScenery({ signup = false }: { signup?: boolean }) {
   return <aside className="auth-scene">
     <div key={String(signup)}>
-      <p>{signup ? <>Find work <em>that fits you.</em></> : <>Your next role, <em>within reach.</em></>}</p>
+      <p>{signup ? <>One place for <em>your search.</em></> : <>Back to <em>your shortlist.</em></>}</p>
       <span>{signup
-        ? "Compare jobs with your résumé, see where you stand and build a plan to close the gaps."
-        : "Pick up where you left off with your matches, saved jobs and learning plans."}</span>
+        ? "Keep the roles that catch your eye. Add a résumé when you’re ready to see how your experience matches up."
+        : "Revisit saved jobs, check your matches or pick up a project where you left off."}</span>
     </div>
   </aside>
 }

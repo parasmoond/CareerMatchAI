@@ -1,0 +1,70 @@
+/* Two panes share one search and a single document scroll position. */
+.workspace .layout-choice {gap:3px;padding:4px;background:var(--surface);border-radius:13px}
+html[data-theme] .workspace .layout-choice button {border-radius:9px;transition:background-color .2s,color .2s}
+html[data-theme] .workspace .layout-choice button:is(:hover,[aria-pressed=true]) {
+  color:var(--accent);background:var(--raised);box-shadow:none
+}
+.job-split {
+  display:grid;grid-template-columns:minmax(0, 2fr) minmax(0, 3fr);
+  align-items:start;gap:clamp(16px,1.45vw,24px);
+}
+.workspace .job-split .result-cards {gap:12px}
+.workspace .job-split .opening-card::before,.workspace .job-split .opening-card::after {content:none}
+html[data-theme] .workspace .job-split .result-cards .opening-card {
+  background:var(--surface);border-radius:17px;padding:18px;box-shadow:none;
+  transition:border-color .22s,background-color .3s;
+}
+html[data-theme] .workspace .job-split .opening-card .pick-job {
+  position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;
+  background:transparent;box-shadow:none;border:0;border-radius:inherit;
+  z-index:1;cursor:pointer;transform:none;
+}
+.job-split .result-cards .job-pin {position:relative;z-index:2;width:34px;height:34px}
+.job-split .result-cards .job-topline {gap:12px;align-items:flex-start}
+.job-split .result-cards .employer-mark {width:40px;height:40px;border-radius:12px;font-size:.91rem}
+.workspace .job-split .result-cards h3 {font-size:1rem;line-height:1.34;letter-spacing:-.024em}
+.job-split .result-cards .employer-name {font-size:.83rem}
+.job-split .result-cards .job-facts {margin:14px 0 0;gap:6px 13px}
+.job-split .job-facts:empty {display:none}
+.job-split .result-cards .job-facts span {font-size:.75rem;gap:4px}
+html[data-theme] .workspace .job-split .result-cards .opening-card:hover {
+  background:var(--inner);border-color:color-mix(in srgb,var(--accent) 48%,var(--edge));
+}
+html[data-theme] .workspace .job-split .result-cards .opening-card:has(.pick-job[aria-pressed=true]) {
+  border-color:var(--flare);background:linear-gradient(115deg,var(--raised),var(--inner));
+  box-shadow:inset 3px 0 var(--flare),0 5px 21px -14px var(--flare);
+}
+.opening-preview {position:sticky;top:calc(18px + var(--snow-clearance,0px));min-width:0}
+.opening-preview:focus-visible {outline:2px solid var(--accent);outline-offset:3px;border-radius:20px}
+html[data-theme] .workspace .opening-preview .opening-card {
+  max-height:calc(100dvh - 108px - var(--snow-clearance,0px));
+  padding:clamp(19px,1.8vw,30px);box-shadow:var(--depth);animation:none;
+  background:radial-gradient(ellipse 100% 210px at 85% 0%,var(--raised),transparent),var(--surface);
+  overflow:auto;scrollbar-width:thin;
+}
+.workspace .opening-preview .job-topline {align-items:center;gap:15px}
+.workspace .opening-preview h3 {font-size:clamp(1.35rem,1.7vw,1.8rem);line-height:1.2}
+.opening-preview .employer-name {margin-top:6px}
+.opening-preview .job-facts {gap:9px 16px;margin:20px 0}
+.opening-preview .job-tools {padding:14px 0;margin:0;border-bottom:1px solid var(--edge)}
+html[data-theme] .workspace .opening-preview .opening-card .job-tools a {
+  color:white;background:var(--bubble);min-height:40px;padding-inline:18px;font-size:.86rem;
+}
+html[data-theme=dark] .workspace .opening-preview .opening-card .job-tools a {
+  color:#211108;background:var(--sunset);
+}
+html[data-theme] .workspace .opening-preview .opening-card .job-tools a:hover {filter:brightness(1.09)}
+html[data-theme] .workspace .opening-preview .opening-card .gap-trigger {color:var(--ink);font-size:.86rem}
+.workspace .opening-preview .job-description {
+  padding:18px 12px 0 0;overflow:auto;min-height:95px;scrollbar-width:thin;
+  scrollbar-color:var(--edge) transparent;color:var(--soft-ink);line-height:1.72;
+}
+.opening-preview .job-description h4 {margin:0 0 10px;font-size:1.05rem;letter-spacing:-.02em;color:var(--ink)}
+@media(prefers-reduced-motion:no-preference) {
+  .opening-preview :is(.job-topline,.job-description) {animation:preview-arrive .48s cubic-bezier(.2,.7,.2,1) backwards}
+  .opening-preview .job-description {animation-delay:.065s}
+}
+@keyframes preview-arrive {
+  from {opacity:0;transform:translateY(9px)}
+  to {opacity:1;transform:translateY(0)}
+}

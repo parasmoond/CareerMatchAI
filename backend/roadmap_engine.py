@@ -369,6 +369,7 @@ def generate_learning_roadmap(
             ensure_ascii=False,
          ),
         GeminiRoadmap,
+        output_limit=32768,
     )
 
     except HTTPError as exc:

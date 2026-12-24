@@ -1,11 +1,8 @@
 import os
-from pathlib import Path
-
-from dotenv import load_dotenv
 from sqlalchemy import URL, create_engine
+from backend.config import database_tls, load_environment
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-load_dotenv(PROJECT_ROOT / ".env")
+load_environment()
 
 database_url = URL.create(
     drivername="postgresql+psycopg",
@@ -20,5 +17,5 @@ engine = create_engine(
     database_url,
     pool_pre_ping=True,
     hide_parameters=True,
-    connect_args={"connect_timeout": 3},
+    connect_args={"connect_timeout": 3, **database_tls(os.environ)},
 )

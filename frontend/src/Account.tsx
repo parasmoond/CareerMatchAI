@@ -6,6 +6,10 @@ import "./Surfaces.css"
 import "./Product.css"
 import "./Catalogue.css"
 import "./Desk.css"
+import "./Dusk.css"
+import "./Identity.css"
+import "./Studio.css"
+import "./WorkspaceBrowse.css"
 
 export default function Account({ path, resetToken }: { path: string; resetToken: string }) {
   return <>

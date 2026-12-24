@@ -13,6 +13,7 @@ from sqlalchemy.dialects.postgresql import insert
 from backend.database import engine
 from backend.description_text import clean_description
 from backend.models import Job
+from backend.source_policy import require_source
 
 
 class SectionText(HTMLParser):
@@ -45,6 +46,7 @@ def posting_description(post):
 
 
 def download(board):
+    require_source(f"lever:{board}")
     rows = []
     seen = set()
     while True:
@@ -68,6 +70,7 @@ def refresh(board, company, posting_id=None):
         raise ValueError("Use the board slug from the employer's Lever URL.")
     board = board.lower()
     source = f"lever:{board}"
+    require_source(source)
     with engine.begin() as connection:
         connection.execute(text("SELECT pg_advisory_xact_lock(hashtext(:source))"), {"source": source})
         if posting_id:

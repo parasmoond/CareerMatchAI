@@ -10,6 +10,7 @@ from sqlalchemy.exc import OperationalError
 
 from backend.auth import RegisteredUser, get_current_user
 from backend.database import engine
+from backend.source_policy import publication_filters
 
 from backend.models import (
     Job,
@@ -142,7 +143,7 @@ def save_roadmap(
 
         job_id = connection.scalar(
             select(Job.id)
-            .where(Job.id == data["job_id"])
+            .where(Job.id == data["job_id"], *publication_filters())
             .with_for_update(read=True, key_share=True)
         )
 
@@ -499,6 +500,25 @@ def update_task_progress(
         # 4. Update the task only when necessary.
 
         if changed:
+            # The roadmap lock above serializes progress changes across tabs.
+            # Complete in study order and undo in reverse order.
+            if request.completed:
+                eligible = RoadmapTask.completed_at.is_(None)
+                order = (RoadmapTask.week_number, RoadmapTask.task_order, RoadmapTask.id)
+                detail = "Finish the earlier tasks first."
+            else:
+                eligible = RoadmapTask.completed_at.is_not(None)
+                order = (RoadmapTask.week_number.desc(), RoadmapTask.task_order.desc(), RoadmapTask.id.desc())
+                detail = "Undo the later tasks first."
+
+            allowed_id = connection.execute(
+                select(RoadmapTask.id)
+                .where(RoadmapTask.roadmap_id == roadmap_id, eligible)
+                .order_by(*order)
+                .limit(1)
+            ).scalar_one_or_none()
+            if allowed_id != task_id:
+                raise HTTPException(status_code=409, detail=detail)
 
             completed_at = (
                 datetime.now(timezone.utc)

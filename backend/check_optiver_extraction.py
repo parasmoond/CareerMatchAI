@@ -5,6 +5,7 @@ import argparse
 from backend.database import engine
 from backend.eligibility import ParsedJob, fingerprint, normalized
 from backend.models import Job
+from backend.source_policy import publication_filters
 
 
 URL = "https://www.arbeitnow.co.uk/jobs/companies/optiverus/software-engineer-internship-2027-start-london-161208"
@@ -24,7 +25,7 @@ EXPECTED = {
 
 def main(job_id=None):
     query = select(Job.id, Job.title, Job.description, Job.evidence_criteria).where(
-        Job.apply_url == URL, Job.active.is_(True), Job.is_sample.is_(False)
+        Job.apply_url == URL, Job.active.is_(True), Job.is_sample.is_(False), *publication_filters()
     ).order_by(Job.id).limit(1)
     if job_id:
         query = query.where(Job.id == job_id)
