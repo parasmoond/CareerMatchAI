@@ -59,6 +59,7 @@ def reserve(entries: list[tuple[str, int, int, int]]) -> int:
             if randbelow(100) == 0:
                 conn.execute(delete(Counter).where(Counter.expires_at <= now))
     except SQLAlchemyError as exc:
+        logging.exception("Usage counter database operation failed")
         raise UsageLimit(503, "Usage checks are temporarily unavailable.") from exc
     return last_expiry
 
