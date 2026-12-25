@@ -82,8 +82,10 @@ def validate_production(env: Mapping[str, str]) -> None:
     validate_limits(env)
     required = {
         "POSTGRES_HOST", "POSTGRES_USER", "POSTGRES_DB", "POSTGRES_PASSWORD",
-        "GEMINI_API_KEY", "JWT_SECRET", "FRONTEND_ORIGIN", "EMAIL_PROVIDER",
+        "JWT_SECRET", "FRONTEND_ORIGIN", "EMAIL_PROVIDER",
     }
+    if env.get("GEMINI_DATA_USE_APPROVED") == "1":
+        required.add("GEMINI_API_KEY")
     errors = set()
     if env.get("APP_ENV") != "production":
         errors.add("APP_ENV")

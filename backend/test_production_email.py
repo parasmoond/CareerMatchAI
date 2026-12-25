@@ -27,6 +27,12 @@ SETTINGS = {
 
 
 class ProductionSettingsTests(unittest.TestCase):
+    def test_no_provider_key_needed_until_ai_enabled(self):
+        settings = {**SETTINGS, "GEMINI_API_KEY": ""}
+        validate_production(settings)
+        with self.assertRaisesRegex(RuntimeError, "GEMINI_API_KEY"):
+            validate_production({**settings, "GEMINI_DATA_USE_APPROVED": "1"})
+
     def test_origin(self):
         validate_production(SETTINGS)
         self.assertEqual(frontend_origin(SETTINGS), "https://careers.example.com")

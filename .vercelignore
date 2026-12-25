@@ -1,0 +1,11 @@
+.env*
+.venv*
+.vscode
+docs
+infra
+backend/data
+backend/test_*.py
+**/__pycache__
+frontend/node_modules
+frontend/dist
+frontend/vercel.mjs
