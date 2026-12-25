@@ -37,7 +37,10 @@ def production(env: Mapping[str, str]) -> bool:
 def database_tls(env: Mapping[str, str]) -> dict[str, str]:
     if not production(env):
         return {}
-    return {"sslmode": "verify-full", "sslrootcert": env.get("PGSSLROOTCERT") or "system"}
+    return {
+        "sslmode": "verify-full",
+        "sslrootcert": env.get("PGSSLROOTCERT") or __import__("certifi").where(),
+    }
 
 
 def ai_permitted() -> bool:
