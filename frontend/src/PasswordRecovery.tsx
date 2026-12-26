@@ -61,7 +61,7 @@ export default function PasswordRecovery({ mode, token }: Props) {
       <AuthScenery />
       <section className="card login email-card recovery-card">
         <div className="auth-symbol"><Icon name={done ? "check" : "lock"} size={26}/></div>
-        <h1>{done ? (resetting ? "Password updated" : "Check your inbox") : resetting ? "Choose a new password" : "Forgot password?"}</h1>
+        <h1>{done ? (resetting ? "Password updated" : "Request received") : resetting ? "Choose a new password" : "Forgot password?"}</h1>
 
         {!done && (!resetting || token) && <p className="auth-intro">{resetting
           ? "Choose a new password for your CareerMatchAI account."

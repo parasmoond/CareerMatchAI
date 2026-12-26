@@ -88,6 +88,23 @@ class EmailFlowTests(unittest.TestCase):
         self.assertEqual(message["to"], [self.email.email])
         return message["text"]
 
+    def test_reset_only_emails_registered_accounts_with_same_public_reply(self):
+        with self.db.begin() as db:
+            db.execute(User.__table__.insert().values(email=self.email.email, password_hash="fixture"))
+        unknown = auth.SignupEmail(email="unregistered@example.com")
+        pending = BackgroundTasks()
+        reply = auth.forgot_password(unknown, pending)
+        self.assertFalse(pending.tasks)
+        self.connection.request.assert_not_called()
+        with self.db.connect() as db:
+            self.assertIsNone(db.scalar(select(User.reset_digest)))
+
+        registered = BackgroundTasks()
+        self.assertEqual(reply, auth.forgot_password(self.email, registered))
+        asyncio.run(registered())
+        self.connection.request.assert_called_once()
+        self.assertIn("/reset-password#token=", self.latest_email())
+
     def test_signup_and_single_use_reset(self):
         auth.request_signup_code(self.email)
         code = re.search(r"\b[0-9]{6}\b", self.latest_email()).group()

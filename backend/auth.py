@@ -336,7 +336,7 @@ def forgot_password(request: SignupEmail, background: BackgroundTasks):
         link = f"{origin}/reset-password#token={token}"
         background.add_task(deliver_reset_link, recipient, link, digest)
 
-    return {"detail": "If an account uses that email, check its inbox for a reset link."}
+    return {"detail": "We only send reset links to registered email addresses. If you have an account, check your inbox and spam folder."}
 
 
 @router.post("/reset-password")
