@@ -22,12 +22,24 @@ html[data-theme] .workspace .job-query .query-field input {
 .job-query .filter-toggle {background:transparent;border:1px solid var(--edge);color:var(--ink);padding-inline:15px}
 .job-query .filter-toggle[aria-expanded=true] {background:var(--raised);color:var(--accent)}
 .filter-toggle b {font-size:.72rem}
-.job-query #more-filters:not([hidden]) {grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;align-items:end;
+.job-query div#more-filters:not([hidden]) {grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;align-items:end;
   gap:16px;padding:18px 6px 6px;margin-top:3px;border-top:1px solid var(--edge)}
 #more-filters label {font-size:.8rem}
 #more-filters :is(select,input) {height:45px;font-size:.87rem}
 .result-bar,.results-pages {display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .result-bar {margin-top:12px}
+.active-filters {display:flex;gap:7px;flex-wrap:wrap}
+.active-filters+.result-bar {margin-top:0}
+html[data-theme] .workspace .active-filters button {
+  display:inline-flex;align-items:center;gap:9px;max-width:100%;padding:8px 12px;
+  border:1px solid var(--edge);border-radius:14px;box-shadow:none;
+  color:var(--soft-ink);background:var(--inner);font-size:.82rem;font-weight:520;
+}
+.active-filters button span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.active-filters b {color:var(--ink);font-weight:660}
+.active-filters button svg {color:var(--accent)}
+html[data-theme] .workspace .active-filters button:hover {border-color:var(--accent)}
+@media(max-width:900px) {.active-filters button {min-height:44px}}
 .workspace .result-bar h2 {font-size:1.35rem;letter-spacing:-.045em;font-weight:730}
 .result-bar .clear-query {background:none;color:var(--accent);padding:3px;font-size:.8rem}
 .results-info,.results-pages {font-size:.82rem;font-weight:550;color:var(--soft-ink);font-variant-numeric:tabular-nums}
@@ -80,6 +92,19 @@ html[data-theme] .workspace .opening-card .job-tools :is(button,a) {border:0;bac
   color:var(--soft-ink);padding:3px 0;font-size:.8rem;line-height:1.35;font-weight:620;margin:0;border-radius:5px;box-shadow:none}
 .job-more::after {content:"";height:6px;width:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);margin-inline:3px}
 .job-more[aria-expanded=true]::after {transform:translateY(2px) rotate(225deg)}
+.job-more .short-action {display:none}
+@container opening (max-width:390px) {
+  .job-more .full-action {display:none}
+  .job-more .short-action {display:inline}
+}
+@container opening (max-width:305px) {
+  .workspace .opening-card .job-tools :is(.gap-trigger,a) svg {display:none}
+  html[data-theme] .workspace .opening-card .job-tools :is(a,button) {font-size:.76rem;gap:4px}
+  html[data-theme] .workspace .opening-card .job-tools a {padding-inline:8px}
+}
+@container opening (max-width:245px) {
+  html[data-theme] .workspace .opening-card .job-tools a {width:100%}
+}
 html[data-theme] .workspace .opening-card .job-tools a {margin-left:auto;color:var(--accent);font-weight:720;text-decoration:none}
 html[data-theme] .workspace .opening-card .job-tools :is(button,a):hover {color:var(--accent);text-decoration:underline}
 .job-tools svg {width:16px;height:16px}
@@ -103,7 +128,7 @@ html[data-theme] .workspace .opening-card .job-facts .opening-status {margin:0;a
   html[data-theme] .workspace .job-directory .job-query {grid-template-columns:1fr 1fr}
   .job-query .query-field {border-bottom:1px solid var(--edge)}
   .job-query button {width:100%}
-  .job-query #more-filters:not([hidden]) {grid-template-columns:1fr 1fr}
+  .job-query div#more-filters:not([hidden]) {grid-template-columns:1fr 1fr}
 }
 @container catalogue (max-width:660px) {
   .layout-choice {display:none}
@@ -112,7 +137,7 @@ html[data-theme] .workspace .opening-card .job-facts .opening-status {margin:0;a
 @container catalogue (max-width:530px) {
   html[data-theme] .workspace .job-directory .job-query {gap:8px;padding:12px}
   .job-query .query-field {grid-column:1/-1;border-left:0;padding-left:4px}
-  .job-query #more-filters:not([hidden]) {grid-template-columns:1fr}
+  .job-query div#more-filters:not([hidden]) {grid-template-columns:1fr}
   .job-query button {padding-inline:6px;font-size:.83rem}
   .result-bar {margin-top:3px;gap:8px}
   .workspace .result-bar h2 {font-size:1.1rem}

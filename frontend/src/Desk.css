@@ -104,6 +104,11 @@ html[data-theme] .workspace .saved-grid .opening-card:has(.compare-choice input:
 .workspace .compare-choice:has(input:checked) {background:var(--raised);color:var(--accent)}
 .workspace .compare-choice:has(input:disabled) {cursor:default;opacity:.55}
 .workspace .compare-choice input {width:15px;height:15px;margin:0;cursor:inherit}
+@media(max-width:900px) {
+  .workspace .saved-actions .compare-choice,.workspace .compare-line button {min-height:44px}
+  .workspace .compare-choice input {width:18px;height:18px}
+  .workspace .preferences-panel label:has(input[type=checkbox]) {min-height:40px}
+}
 .desk-dialog {padding:0; width:min(870px,94vw);max-height:88svh;overscroll-behavior:contain;background:var(--surface);margin:auto;
   box-shadow:0 20px 100px #00162177}
 .desk-dialog::backdrop {background:#021e27a8;backdrop-filter:blur(5px)}

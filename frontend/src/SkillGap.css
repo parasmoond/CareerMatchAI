@@ -107,5 +107,17 @@ html:has(.gap-dialog[open]) {overflow:hidden}
   .gap-switch button {font-size:.78rem}
   .gap-switch span {margin:0; padding:2px 4px}
   .gap-item {padding:13px}
-  .gap-actions button {padding:11px 10px; font-size:.81rem; gap:5px}
+  .gap-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .gap-actions button {padding:10px 5px; font-size:.81rem; gap:5px;justify-content:center}
+  .gap-actions button:last-child:nth-child(odd),.gap-actions p {grid-column:1/-1}
+  .gap-dialog .gap-close {width:44px;min-width:44px}
+  .gap-hero h3 {font-family:var(--sans);font-weight:630;font-size:1.24rem;line-height:1.2}
+  .gap-switch {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .gap-switch button {white-space:normal;overflow-wrap:normal}
+}
+@media(max-height:500px) {
+  .gap-dialog .gap-layout {display:block;overflow-y:auto;max-height:94dvh}
+  .gap-dialog .gap-top {position:sticky;top:0;z-index:3;background:var(--surface)}
+  .gap-dialog .gap-switch {position:static}
+  .gap-dialog .gap-scroll {overflow:visible}
 }

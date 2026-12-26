@@ -1,0 +1,335 @@
+/* Native sheets keep long content scrollable between the close and action rows. */
+html:has(dialog.action-sheet[open]) {overflow:hidden}
+.workspace dialog.action-sheet {
+  border:1px solid var(--edge);padding:0;margin:auto auto 0;
+  width:min(100%,560px);max-width:100%;max-height:min(88dvh,810px);
+  border-radius:26px 26px 0 0;background:var(--surface);color:var(--ink);
+  box-shadow:0 -8px 64px #0003;overflow:hidden;
+}
+.workspace dialog.action-sheet[open] {display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.action-sheet::backdrop {background:#08070bcc;backdrop-filter:blur(5px)}
+.action-sheet .sheet-title,.action-sheet .sheet-actions {
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:12px max(18px,var(--safe-side,0px));border-bottom:1px solid var(--edge)
+}
+.action-sheet .sheet-title strong {font-size:1.13rem;letter-spacing:-.035em}
+html[data-theme] .workspace .action-sheet .sheet-title button {
+  display:grid;place-items:center;background:var(--inner);color:var(--ink);
+  width:44px;height:44px;border-radius:50%;padding:0;
+}
+.action-sheet .sheet-content {
+  min-height:0;overflow:auto;overscroll-behavior:contain;
+  padding:20px max(20px,var(--safe-side,0px));overflow-wrap:anywhere;
+}
+.action-sheet .sheet-actions {
+  padding-bottom:calc(14px + var(--safe-bottom,0px));border-bottom:none;border-top:1px solid var(--edge);
+}
+.action-sheet .sheet-actions :is(button,a) {
+  flex:1;min-height:48px;font-size:.88rem;font-weight:660;border-radius:14px;
+  display:flex;align-items:center;justify-content:center;gap:6px;padding:8px;text-decoration:none;
+}
+html[data-theme] .workspace .action-sheet .sheet-actions .secondary {color:var(--ink);background:var(--inner)}
+.workspace .action-sheet .sheet-actions a {background:var(--bubble);color:white}
+[data-theme=dark] .workspace .action-sheet .sheet-actions a {background:var(--sunset);color:#1a0e04}
+.workspace .action-sheet .sheet-content h3 {font-size:1.3rem}
+.workspace .action-sheet .job-description {line-height:1.65;padding:18px 0 0;font-size:1rem}
+.job-query .action-sheet .sheet-content {display:grid;gap:18px}
+.job-query dialog#more-filters label {font-size:.88rem}
+.job-query dialog#more-filters :is(input,select) {height:50px;font-size:1rem}
+@media(prefers-reduced-motion:no-preference) {
+  dialog.action-sheet[open] {animation:sheet-in .35s cubic-bezier(.2,.76,.24,1) both}
+  @keyframes sheet-in {from{transform:translateY(35px);opacity:0}}
+}
+
+/* Touch workspace. The same six destinations remain available in every view. */
+@media (max-width:900px) {
+  :root {
+    --tab-height:calc(68px + var(--safe-bottom));
+    --page-edge:max(clamp(12px,3.9vw,26px),var(--safe-side));
+  }
+  :root[data-theme=winter] {--snow-clearance:clamp(30px,5.8svh,58px);--wall-width:7px}
+  html:has(.workspace) {
+    scroll-padding-block:calc(60px + var(--safe-top) + var(--snow-clearance,0px)) calc(16px + var(--tab-height));
+  }
+  html[data-theme] main.workspace {
+    padding:calc(var(--safe-top) + var(--snow-clearance,0px)) var(--page-edge) calc(var(--tab-height) + 24px);
+  }
+  html[data-theme] main.workspace > header {
+    margin:0 calc(-1 * var(--page-edge)) 12px;
+    padding:9px var(--page-edge);
+    gap:4px;flex:none;z-index:8;
+  }
+  .workspace header .brand {letter-spacing:-.045em;gap:7px;font-size:clamp(.92rem,4.1vw,1.14rem)}
+  .workspace header .brand i {width:29px;height:29px}
+  .workspace header .jump-launch,
+  .workspace header .theme-actions select.appearance-select,
+  .workspace header .theme-actions .snow-sound {
+    min-width:44px;min-height:44px;border-radius:14px;
+  }
+  .workspace header .profile-shortcut span:first-child {width:36px;height:36px}
+  .workspace header .profile-strip .profile-shortcut {padding:4px}
+  .workspace header .theme-actions {gap:4px}
+  .workspace header .profile-strip {margin-left:2px}
+  .workspace header .workspace-nav {
+    position:fixed;inset:auto 0 0;z-index:8;
+    display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-items:center;
+    gap:2px;height:var(--tab-height);
+    padding:5px max(7px,var(--safe-side)) calc(5px + var(--safe-bottom));
+    border-top:1px solid var(--rail-border);background:var(--rail-tone);
+    box-shadow:0 -8px 24px -14px #100c1a40;
+    overflow:visible;
+  }
+  .workspace-nav .nav-label {display:none}
+  .workspace-nav .nav-short {display:block}
+  .workspace header .workspace-nav button {
+    width:100%;min-width:0;min-height:56px;padding:5px 0;border-radius:15px;
+    flex-direction:column;justify-content:center;position:relative;gap:5px;
+    font-size:clamp(.62rem,2.82vw,.77rem);font-weight:600;line-height:1.25;
+  }
+  .workspace header .workspace-nav .ui-icon {width:21px;height:21px}
+  .workspace header .workspace-nav button[aria-current=page] {
+    color:var(--rail-focus);background:var(--rail-hover);box-shadow:none;
+  }
+  .workspace-nav button[aria-current]::before {
+    content:"";position:absolute;top:-6px;left:calc(50% - 14px);
+    width:28px;height:3px;background:var(--flare);border-radius:0 0 5px 5px;
+  }
+  html[data-theme] .workspace header .workspace-nav .assistant-link {box-shadow:none;--prism-width:1.5px}
+  .workspace header .workspace-nav .assistant-link::after {inset:2px;opacity:.78}
+  .workspace-nav button:active {transform:scale(.95)}
+  .workspace > .notice:not(:empty),.workspace > .activity,.account-toast {
+    bottom:calc(var(--tab-height) + 10px);max-width:90vw
+  }
+
+  /* Move row controls out of the thumb bar's way on long lists. */
+  .workspace .result-dock:not([hidden]) {
+    top:0;right:0;bottom:auto;left:0;translate:none;
+    padding:calc(4px + var(--safe-top) + var(--snow-clearance,0px)) var(--page-edge) 4px;
+    border-radius:0;box-shadow:0 6px 20px -10px #0003;
+    background:var(--rail-tone);color:var(--rail-text);
+    border-bottom:1px solid var(--rail-border);
+  }
+  html[data-theme] .workspace .result-dock button {
+    width:44px;min-height:44px;color:var(--rail-text);background:var(--rail-hover);border-radius:13px;
+  }
+  html[data-theme] .workspace .result-dock button:last-child {
+    order:-1;margin-right:auto;display:flex;gap:6px;align-items:center;
+    color:#221408;width:auto;padding-inline:10px;font-size:.82rem;white-space:nowrap;
+  }
+  .workspace .result-dock button:last-child::after {content:"Back to top"}
+  .workspace .result-dock output {min-width:58px;background-image:linear-gradient(90deg,var(--flare) var(--progress),var(--rail-border) var(--progress))}
+  .workspace:has(.compare-line[data-picking=true]) .result-dock {display:none}
+  .workspace .compare-line[data-picking=true] {top:calc(6px + var(--safe-top) + var(--snow-clearance,0px))}
+  .workspace :is(.result-cards,.saved-grid) {gap:14px}
+  .workspace .results-pages button,.workspace .clear-query,.workspace .layout-choice button {min-height:44px}
+  html[data-theme] .workspace .opening-card .job-pin {width:44px;height:44px}
+  html[data-theme] .workspace .opening-card .job-tools :is(button,a) {min-height:44px}
+  .workspace .desk-tabs button,.workspace .desk-caption button,.workspace .desk-tools button,
+  .workspace .resume-submit button,.workspace .resume-editor .quiet-action,
+  .workspace .learn-title button,.workspace .match-actions button,.workspace .compare-choice {min-height:44px}
+  .workspace .desk-tabs {border-radius:16px}
+  .workspace .desk-tabs button {border-radius:12px}
+  .workspace .desk-banner,.workspace .masthead {min-height:134px}
+  .workspace .desk-caption {flex-wrap:wrap}
+  .workspace .learn-title {margin-bottom:14px}
+  .workspace .learn-title h1 {font-size:clamp(1.65rem,6vw,2.1rem)}
+
+  /* Keep the conversation as the only scroll area while composing. */
+  html[data-theme] main.workspace[data-page="Assistant"] {
+    height:min(100dvh,var(--chat-viewport,100dvh));padding-bottom:var(--tab-height);min-height:0;
+  }
+  html[data-theme] main.workspace[data-page="Assistant"] > header {margin-bottom:0}
+  .workspace .assistant-pane {margin-inline:calc(-1 * var(--page-edge))}
+  html[data-theme] .workspace .chat-shell {border:0;border-radius:0;box-shadow:none}
+  html[data-theme] .workspace .chat-heading {
+    padding:7px var(--page-edge);background:var(--surface);gap:9px;
+  }
+  .workspace .chat-heading img {display:none}
+  .workspace .chat-heading h1 {font-size:1.03rem;font-family:var(--sans)}
+  .workspace .chat-heading button {min-height:44px;--prism-width:1.5px}
+  .workspace .chat-shell .chat-history {scrollbar-gutter:auto;padding:14px var(--page-edge)}
+  .workspace .chat-welcome {max-width:610px;width:100%;margin:auto}
+  .workspace .chat-welcome h2 {font-size:clamp(1.9rem,8vw,2.6rem)}
+  .workspace .chat-welcome > p {max-width:36ch;font-size:.95rem}
+  .workspace .chat-shell .chat-prompts button {
+    border-radius:16px;min-height:54px;font-size:.9rem;--prism-width:1.5px;padding:13px 16px;
+    background:var(--surface);
+  }
+  html[data-theme] .workspace .chat-footer {
+    padding:8px var(--page-edge) 13px;background:linear-gradient(transparent,var(--surface) 35%);
+    max-height:50dvh;overflow-y:auto;
+  }
+  html[data-theme] .workspace .chat-composer {padding:7px 9px;--prism-width:2px;border-radius:22px}
+  .workspace .chat-composer button {width:44px;height:44px;flex:none}
+  .workspace .chat-shell .chat-composer textarea {font-size:1rem;padding:9px 8px;line-height:1.35;height:61px}
+  html[data-theme] .workspace .chat-composer textarea:focus-visible {outline:none}
+  html[data-theme] .workspace .chat-composer:focus-within {outline:2px solid var(--accent);outline-offset:3px}
+  .workspace .chat-context button {min-width:44px;min-height:44px}
+  .workspace .chat-question {max-width:94%;padding:11px 15px}
+  html[data-theme] :is(main,dialog) :is(input:not([type=checkbox],[type=radio]),select,textarea) {font-size:max(16px,1rem)}
+  html[data-theme] main.auth-shell {
+    padding-top:calc(var(--snow-clearance,0px) + var(--safe-top));
+    padding-bottom:calc(24px + var(--safe-bottom));
+  }
+  .auth-shell .auth-input .auth-eye {width:44px;height:44px;padding:0}
+  .auth-shell .auth-switch button {min-height:44px}
+  .auth-shell .auth-input .auth-forgot {padding-block:9px;margin-block:-9px}
+  .auth-shell header .appearance select.appearance-select {min-height:44px}
+  .workspace :is(.learn-week,.desk-panel,.opening-card,.result-bar,.chat-turn,.preferences-panel) {overflow-wrap:anywhere}
+  :is(dialog.account-window,.desk-dialog,.gap-dialog) {overscroll-behavior:contain}
+  :is(.account-window,.desk-dialog,.gap-dialog) button {min-height:44px}
+}
+
+@media(max-width:660px) {
+  .workspace header .appearance {min-width:44px;width:44px;flex:0 0 44px}
+  .workspace header .theme-actions .appearance svg {display:block;left:50%;translate:-50%}
+  .workspace header .theme-actions select.appearance-select {color:transparent;appearance:none;width:44px}
+  .workspace header .theme-actions select.appearance-select option {color:var(--rail-text)}
+  .workspace .masthead,.workspace .desk-banner {
+    min-height:112px;padding:16px 18px;gap:11px;border-radius:18px;margin-bottom:0;
+  }
+  .workspace .masthead {margin-bottom:12px}
+  html[data-theme] .workspace :is(.masthead,.desk-banner) h1 {
+    font-size:clamp(1.68rem,7.8vw,2.6rem);line-height:1.1;letter-spacing:-.045em;
+  }
+  html[data-theme] .workspace .masthead .hero-assistant {
+    --prism-width:1.7px;min-height:44px;padding:8px 14px;font-size:.8rem;gap:7px;
+  }
+  .workspace .masthead .office-view {background-position:64% 55%}
+  .workspace .catalogue {gap:12px}
+  html[data-theme] .workspace .job-directory .job-query {
+    grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;
+    padding:9px;border-radius:19px;
+  }
+  .job-query .query-field {grid-column:1;border:0;padding-left:5px;gap:8px}
+  .job-query .query-field:first-child {border-bottom:1px solid var(--edge)}
+  .job-query .query-field + .query-field {grid-row:2;border:0;padding-left:5px}
+  .job-query .query-field svg {width:18px}
+  html[data-theme] .workspace .job-query .query-field input {min-width:0;height:44px;font-size:1rem}
+  .job-query > button {grid-column:2;padding:6px 12px;min-width:96px;min-height:44px}
+  .job-query > button[type=submit] {grid-row:1;padding-inline:12px;font-size:.88rem}
+  .job-query .search-suffix {display:none}
+  .job-query .filter-toggle {grid-row:2;padding-inline:9px;font-size:.84rem}
+  .workspace .result-bar {gap:5px 10px;margin:6px 0 2px}
+  .workspace .result-bar h2 {font-size:1.27rem}
+  .workspace .results-info {font-size:.79rem}
+  .workspace .result-bar .clear-query {order:0;margin-left:auto}
+  .workspace .result-bar:has(.clear-query) .results-info {flex-basis:100%;justify-content:flex-start}
+  .workspace .results-info:empty {display:none}
+  .workspace .opening-card .job-topline {
+    display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:11px;align-items:center;
+  }
+  .workspace .job-topline > div {display:contents}
+  .workspace .opening-card .job-topline h3 {grid-row:2;grid-column:1/-1}
+  .workspace .opening-card .job-topline .employer-name {grid-column:2;grid-row:1}
+  .workspace .job-topline .employer-mark {width:40px;height:40px;font-size:.94rem;border-radius:13px}
+  .workspace .job-topline .employer-name {font-weight:630;font-size:.9rem;color:var(--ink);margin:0}
+  .workspace .job-topline .employer-name small {display:block;margin:3px 0 0;border:0;padding:0;font-size:.76rem}
+  .workspace .opening-card .job-topline h3 {font-size:1.13rem;line-height:1.3;letter-spacing:-.023em}
+  .workspace .opening-card .job-facts {gap:8px 13px;margin:9px 0 14px}
+  .workspace .opening-card .job-facts span {font-size:.8rem}
+  .workspace .opening-card .job-facts .opening-status {font-size:.75rem}
+  .workspace .opening-card .job-tools {gap:4px 8px;padding-top:9px;justify-content:space-between}
+  html[data-theme] .workspace .opening-card .job-tools a {
+    color:var(--accent);background:var(--raised);border-radius:13px;padding-inline:12px;
+  }
+  .workspace .saved-search {min-height:46px}
+  .workspace .match-switch {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
+  .workspace .match-switch .quiet-action {width:44px;min-height:44px;border:1px solid var(--edge);padding:0}
+  .workspace .match-switch .quiet-action span {display:none}
+  .workspace .match-switch .desk-tabs {min-width:0}
+  .workspace .match-switch .desk-tabs button {white-space:normal;line-height:1.2;min-height:44px}
+  .workspace .match-list .match-actions {display:flex;flex-wrap:nowrap}
+  .workspace .match-list .match-actions .match-votes {order:1;flex:auto;width:auto}
+  .workspace .match-list .match-actions .match-votes button {min-height:44px;flex:1;justify-content:center}
+  .workspace .match-list .match-actions .match-bookmark {min-height:44px}
+  .workspace .match-list .match-actions .match-votes .vote-text {display:none}
+  .workspace .match-list .match-actions .match-votes svg {width:18px;height:18px}
+  .workspace .desk-tools.library-tools .desk-tabs button {min-height:42px}
+  .workspace .desk-caption button {font-size:.8rem}
+  .workspace .match-list .opening-card:has(.alignment-meter) .job-topline {
+    padding-right:0;grid-template-columns:auto minmax(0,1fr) 65px;grid-template-rows:minmax(52px,auto) auto;
+  }
+  html[data-theme] .workspace .match-list .opening-card .alignment-meter {
+    width:62px;height:62px;right:14px;top:11px;position:absolute;
+  }
+  .workspace .match-list .alignment-meter span {font-size:.47rem}
+  .workspace .match-list .alignment-meter b {font-size:1rem}
+  .workspace .chat-shell .assistant-mark {width:clamp(66px,10svh,98px)}
+  .workspace .chat-shell .chat-welcome > p {margin:10px auto 22px}
+  .workspace .chat-shell .chat-prompts {gap:10px;max-width:420px}
+  .workspace .learn .trail-copy {padding:20px 19px 6px}
+  .workspace .learn .trail-copy h2 {font-family:var(--sans);font-size:clamp(1.42rem,6.2vw,2.1rem);font-weight:620;line-height:1.16}
+  .workspace .learn .trail-continue,.workspace .learn .learn-next button,.workspace .learn .learn-modal button {min-height:44px}
+  .workspace .learn .trail-reward {bottom:calc(var(--tab-height) + 12px);max-width:calc(100vw - 36px)}
+  .workspace .learn .learn-warning {top:calc(var(--safe-top) + var(--snow-clearance,0px) + 10px)}
+  html[data-theme] main.auth-shell .card.email-card {
+    margin:10px auto clamp(12px,5svh,56px);padding:clamp(18px,5.7vw,30px);
+    border-radius:25px;box-shadow:0 20px 64px #0503044a;
+  }
+  .email-card .auth-intro {font-size:.95rem;line-height:1.55}
+  .email-card .auth-switch {padding-top:8px}
+  .email-card .auth-switch button {padding-inline:4px}
+}
+@media(max-width:370px) {
+  .workspace header .brand {font-size:.84rem;gap:4px}
+  .workspace header .brand i {width:24px;height:24px}
+  .workspace header .theme-actions {gap:1px}
+  .workspace header .winter-controls {gap:1px}
+  .job-query > button {min-width:80px}
+  .job-query .filter-toggle {font-size:.76rem;padding:5px;gap:4px}
+  .job-query .query-field {gap:4px;padding-left:1px}
+  .workspace .match-switch .desk-tabs button {font-size:.73rem}
+  .workspace .desk-caption button {font-size:.76rem;padding:7px}
+  .workspace .chat-shell .chat-heading button {padding:8px 11px}
+}
+@media(max-width:339px) {
+  [data-theme=winter] .workspace header .brand {font-size:0}
+  [data-theme=winter] .workspace header .brand i {width:32px;height:32px}
+}
+@media(max-height:730px) and (max-width:660px) {
+  .workspace .chat-shell .chat-welcome {padding-block:5px}
+  .workspace .chat-shell .chat-welcome > p {margin:7px auto 14px;font-size:.88rem}
+  .workspace .chat-shell .assistant-mark {width:52px;margin-bottom:7px}
+  .workspace .chat-shell .chat-prompts button {min-height:48px;padding:10px 14px}
+}
+@media(max-width:900px) and (max-height:510px) {
+  :root {--tab-height:calc(52px + var(--safe-bottom))}
+  .workspace header .workspace-nav button {min-height:42px;padding:3px}
+  .workspace header .workspace-nav .ui-icon {width:18px;height:18px}
+  .workspace header .workspace-nav button[aria-current]::before {top:-5px}
+  html[data-theme] main.workspace[data-page="Assistant"] > header {padding-block:0;min-height:0;height:0}
+  main.workspace[data-page="Assistant"] > header > :not(nav) {display:none}
+  html[data-theme] .workspace .chat-heading {padding-block:3px}
+  .workspace .chat-shell .chat-composer textarea {height:44px}
+  .workspace .chat-shell .chat-welcome .assistant-mark {display:none}
+}
+
+/* Use the available width for long forms and keep their dismiss buttons in reach. */
+@media(max-width:540px) {
+  html[data-theme] main.auth-shell {--inset:max(15px,4.5vw,var(--safe-side))}
+  html[data-theme] main.auth-shell .auth-scene::before {background-position:19% 65%}
+  html[data-theme] main.auth-shell .auth-scene::after {
+    background:linear-gradient(165deg,#060606da 2%,#07060630 54%,#0d0a0959);
+  }
+  html[data-theme] main.auth-shell .card.email-card {
+    background:radial-gradient(100% 190px at 0 0,color-mix(in srgb,var(--raised) 76%,transparent),transparent),var(--glass);
+  }
+  .auth-shell .auth-symbol {background:var(--surface)}
+  .auth-shell .auth-steps {font-size:.81rem}
+  .auth-shell .email-card .auth-submit {padding-inline:8px}
+  .auth-shell .email-card .auth-switch {gap:3px 7px}
+  .auth-shell .signup-notice input {width:20px;height:20px}
+  .auth-shell .email-card :is(.auth-change,.return-link) {min-height:42px}
+  .workspace .desk-dialog[open],dialog.account-window[open]:not(:has(.jump-head)),.workspace .learn-modal[open] {
+    position:fixed;margin:auto auto 0;border-radius:25px 25px 0 0;max-width:100%;
+    width:100%;max-height:92dvh;padding-bottom:var(--safe-bottom);
+  }
+  .workspace .compare-dialog .job-comparison :is(td,th) {font-size:.84rem;line-height:1.52}
+  .workspace .compare-dialog .job-comparison th:first-child {font-size:.78rem;color:var(--accent)}
+  .account-window .identity-cover h2 {font-family:var(--sans);font-size:1.65rem;font-weight:660}
+  .account-window .identity-cover button {min-width:44px}
+  .account-window .identity-footer button,.account-window .identity-actions button {min-height:44px}
+  .account-window:has(.jump-head) {margin:calc(12px + var(--safe-top)) auto auto}
+  .account-window .jump-results {max-height:min(66dvh,430px)}
+}

@@ -495,8 +495,8 @@ const result = await request<SearchResult>("/assistant/chat", token, {
           }}>×</button>
         </div>}
         <form className="chat-composer" onSubmit={send}>
-          <textarea ref={inputRef} aria-label="Message the career assistant" rows={2}
-            value={message} maxLength={500 - jobContext.length} placeholder="Ask about jobs, your résumé, or preferences…"
+          <textarea ref={inputRef} aria-label="Message the career assistant" rows={2} enterKeyHint="send"
+            value={message} maxLength={500 - jobContext.length} placeholder="Ask about a job or your résumé…"
             onChange={event => setMessage(event.target.value)}
             onKeyDown={event => {
               if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {

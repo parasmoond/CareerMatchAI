@@ -10,6 +10,7 @@ import "./Dusk.css"
 import "./Identity.css"
 import "./Studio.css"
 import "./WorkspaceBrowse.css"
+import "./Compact.css"
 
 export default function Account({ path, resetToken }: { path: string; resetToken: string }) {
   return <>

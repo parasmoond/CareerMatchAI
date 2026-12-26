@@ -140,7 +140,9 @@ html:has(.learn-modal[open]) {overflow:hidden}
 .learn-config label {color:var(--ink);min-width:0}
 .learn-picked {flex-wrap:nowrap;background:var(--inner);border:1px solid var(--edge);padding:14px;border-radius:13px}
 .learn-picked button {flex-shrink:0}
-.learn-search {flex-wrap:nowrap}
+.learn-search {display:grid;grid-template-columns:minmax(0,1fr) auto}
+.learn-search button {min-height:46px;white-space:nowrap}
+.learn-search input {min-width:0}
 .learn-options {display:grid;gap:10px;max-height:48dvh;overflow:auto;padding:5px}
 .learn .learn-options button {display:grid;width:100%;text-align:left;grid-template-columns:minmax(0,1fr) auto;color:var(--ink);background:var(--inner);gap:4px 12px;border-radius:12px;box-shadow:none;padding:15px}
 .learn-options button[aria-current=true],.learn-options button:enabled:hover {border-color:var(--accent)}
@@ -179,6 +181,28 @@ html:has(.learn-modal[open]) {overflow:hidden}
   .learn-items {padding:0 7px 4px}
   .learn-week-num {width:34px}
   .learn-next {gap:10px}
+}
+@media(max-width:600px) {
+  .learn-modal {scroll-padding-top:74px}
+  .learn-modal > div {padding:0 16px 18px;gap:15px}
+  .learn-modal > div > .learn-row:first-child {
+    position:sticky;top:0;z-index:1;margin-inline:-16px;padding:10px 16px;
+    display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+    background:var(--inner);border-bottom:1px solid var(--edge)
+  }
+  .learn-modal > div > .learn-row:first-child button {min-width:44px}
+  .learn-modal .learn-fields {align-items:end}
+  .learn .learn-modal .learn-options {max-height:none;overflow:visible;padding:0}
+  .learn .learn-modal .learn-options button {grid-template-columns:minmax(0,1fr)}
+  .learn-modal .learn-options button b {grid-area:auto;text-align:left;max-width:none}
+  .learn-config .learn-row {display:grid;grid-template-columns:1fr}
+  .learn-modal .learn-picked {align-items:flex-start;padding:12px}
+  .learn-modal .learn-picked button {padding:8px 10px}
+  .learn .learn-task button.learn-check {width:44px;min-width:44px;height:44px}
+  .learn .learn-check::before {inset:11px}
+}
+@media(max-width:380px) {
+  .learn .learn-search {grid-template-columns:1fr;gap:8px}
 }
 @container learning (max-width:355px) {
   .learn-title button {font-size:.78rem;padding-inline:8px}

@@ -104,10 +104,28 @@ export default function App() {
   function openLearning(id?: number, job?: Target) {
     setPlanId(id)
     setTarget(job)
-    setPage("My learning")
-    window.scrollTo(0, 0)
+    navigate("My learning")
   }
   const [page, setPage] = useState<typeof pages[number]>("Find jobs")
+  // On iOS the keyboard shrinks the visual viewport while 100dvh stays tall.
+  useEffect(() => {
+    const viewport = window.visualViewport
+    if (!viewport || page !== "Assistant") return
+    const root = document.documentElement
+    const fitChat = () => {
+      if (viewport.scale === 1 && viewport.height < window.innerHeight - 80) {
+        root.style.setProperty("--chat-viewport", viewport.height + "px")
+      } else {
+        root.style.removeProperty("--chat-viewport")
+      }
+    }
+    fitChat()
+    viewport.addEventListener("resize", fitChat)
+    return () => {
+      viewport.removeEventListener("resize", fitChat)
+      root.style.removeProperty("--chat-viewport")
+    }
+  }, [page])
   const assistant = useRef<AssistantHandle>(null)
   const [token, setToken] = useState(() => sessionStorage.getItem(sessionKey) ?? "")
   const [openingWorkspace, setOpeningWorkspace] = useState(false)
@@ -471,11 +489,11 @@ if (isSignup) {
           {pages.map((item, index) => <Fragment key={item}>
             {item === "Find jobs" && <span className="nav-section">Job search</span>}
             {item === "My learning" && <span className="nav-section">Career tools</span>}
-            <button type="button"
+            <button type="button" aria-label={item}
             className={item === "Assistant" ? "assistant-link" : undefined}
             aria-current={page === item ? "page" : undefined}
             onClick={() => navigate(item)}>
-            <Icon name={navIcons[index]} size={20} /><span className="nav-label">{item}</span><span aria-hidden="true" className="nav-short">{["Jobs","Matches","Saved","Learning","Assistant","Résumé"][index]}</span>
+            <Icon name={navIcons[index]} size={20} /><span className="nav-label">{item}</span><span aria-hidden="true" className="nav-short">{["Jobs","Matches","Saved","Learn","AI chat","Résumé"][index]}</span>
             {item === "Saved jobs" && !!savedJobs?.length && <span aria-hidden="true" className="nav-count">{savedJobs.length}</span>}
           </button></Fragment>)}
         </nav>}
@@ -494,7 +512,7 @@ if (isSignup) {
       {token && page === "Find jobs" && <div className="masthead">
         <div className="office-view" aria-hidden="true" />
         <h1>Explore <em>openings.</em></h1>
-        <button className="hero-assistant" onClick={() => setPage("Assistant")}><Icon name="spark" /> Ask the assistant <Icon name="launch" size={15}/></button>
+        <button className="hero-assistant" onClick={() => navigate("Assistant")}><Icon name="spark" /> Ask the assistant <Icon name="launch" size={15}/></button>
       </div>}
       {token && page !== "My learning" && <p className={busy ? "activity" : "notice"} role="status" aria-live="polite">{busy || notice}</p>}
 
@@ -560,11 +578,11 @@ if (isSignup) {
       ) : (
         <SkillGapProvider token={token} dirty={dirty}
           onBuild={job => openLearning(planId, job)}
-          onResume={() => setPage("Résumé")}
+          onResume={() => navigate("Résumé")}
           onExpired={() => signOut("Your session expired. Sign in again.")}
           onAsk={job => {
             if (!assistant.current?.prepare(job)) return false
-            setPage("Assistant")
+            navigate("Assistant")
             return true
           }}>
           <div className="resume-page" hidden={page !== "Résumé"}>
@@ -575,28 +593,27 @@ if (isSignup) {
             <CareerAssistant ref={assistant} token={token} onOpen={openLearning}
               preferenceDraft={preferenceDraft} profileBusy={!!busy}
               onPreferencesChanged={preferencesChanged}
-              showMatches={()=>{setPage("My matches"); window.scrollTo(0,0)}} />
+              showMatches={() => navigate("My matches")} />
           </div>
           {page === "My learning" && <Learning token={token} planId={planId} target={target}
             onSelect={setPlanId} onDismiss={() => setTarget(undefined)} dirty={dirty}
-            onResume={() => {setTarget(undefined);setPage("Résumé")}}
+            onResume={() => {setTarget(undefined);navigate("Résumé")}}
             onCoach={(id, title, question) => {
               if (!assistant.current?.coach(id, title, question)) return false
-              setPage("Assistant")
-              window.scrollTo(0, 0)
+              navigate("Assistant")
               return true
             }} />}
           <div hidden={page !== "Find jobs"}><EmployerJobs token={token} revision={preferenceRevision} saved={savedJobs} disabled={!!busy}
             onSave={(id, saved) => updateSavedJobs(saved ? "remove" : "save", id)} /></div>
           <div className="saved-page" hidden={page !== "Saved jobs"}>
             <SavedDesk jobs={savedJobs} busy={!!busy} update={updateSavedJobs}
-              explore={() => {setPage("Find jobs"); window.scrollTo(0, 0)}} />
+              explore={() => navigate("Find jobs")} />
           </div>
           <div className="matches-page" hidden={page !== "My matches"}>
             <section className="card" aria-labelledby="matches-heading">
               <DeskBanner page="match">
                 {!resume || dirty ? (
-                  <button onClick={() => setPage("Résumé")} disabled={!!busy}>
+                  <button onClick={() => navigate("Résumé")} disabled={!!busy}>
                     <Icon name="file" />{resume ? "Review unsaved edits" : "Add your résumé"}<Icon name="right" />
                   </button>
                 ) : matches === null ? <>
@@ -681,13 +698,13 @@ if (isSignup) {
                     const selected = match.feedback === vote
                     const label = vote === 1 ? "More like this" : "Less like this"
                     return (
-                      <button key={vote} type="button" aria-pressed={selected}
+                      <button key={vote} type="button" aria-pressed={selected} aria-label={label}
                         title={selected ? "Select again to undo" : label}
                         disabled={!!busy} onClick={() => rateJob(match.job.id, selected ? 0 : vote)}>
                         <svg viewBox="0 0 24 24" aria-hidden="true">
                           <path d="M7 10H3v11h4V10Zm0 0 4-5V2h1a3 3 0 0 1 3 3l-1 4h5a2 2 0 0 1 2 2.4l-1.6 8a2 2 0 0 1-2 1.6H7" />
                         </svg>
-                        {label}
+                        <span className="vote-text">{label}</span>
                       </button>
                     )
                   })}

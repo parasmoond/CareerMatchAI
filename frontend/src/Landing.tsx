@@ -99,6 +99,7 @@ function Navigation() {
       <Brand />
       <nav ref={nav} id="cm-nav" aria-label="Homepage" data-open={open}>
         {links.map(([label, href]) => <a key={href} href={href} aria-current={active === href ? "location" : undefined}>{label}</a>)}
+        <a className="cm-menu-signup" href="/signup">Create an account <Icon name="arrow" /></a>
       </nav>
       <div className="cm-actions">
         <a href="/login">Sign in</a>
@@ -293,7 +294,7 @@ export default function Landing() {
             )}</span></Fragment>
           )}</h1>
           <div className="cm-invite">
-            <p>Compare your résumé with real openings.<br/>See which requirements you meet.</p>
+            <p>Compare your résumé with real openings. <br/>See where you fit and what to learn.</p>
             <div>
               <a className="cm-btn" href="#jobs">Browse jobs <Icon name="arrow" /></a>
               <a className="cm-btn cm-alt" href="/signup">Create an account <Icon name="arrow" /></a>

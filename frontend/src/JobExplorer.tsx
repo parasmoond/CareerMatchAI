@@ -116,7 +116,7 @@ export default function JobExplorer() {
     setComparing(false)
     setRequest({ ...initial, q })
     section.current?.scrollIntoView({ block: "start" })
-    input.focus({ preventScroll: true })
+    if (matchMedia("(pointer: fine)").matches) input.focus({ preventScroll: true })
   }
   return <>
     <FieldGallery choose={chooseField} />
@@ -126,14 +126,15 @@ export default function JobExplorer() {
       <div className="cm-discover-copy">
         <span className="cm-label"><Icon name="search" /> Find jobs</span>
         <h2>Compare <em>openings.</em></h2>
-        <p>Search by role, company or location. Select two jobs to compare locations, work arrangements and employment types.</p>
+        <p>Search by role, company or location. Pick two jobs to compare them side by side.</p>
         <form ref={form} role="search" aria-label="Browse jobs" onSubmit={e => {
           e.preventDefault()
           const values = new FormData(e.currentTarget)
+          if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur()
           browse({ q: String(values.get("q")).trim(), location: String(values.get("location")).trim(), offset: 0 })
         }}>
-          <label><Icon name="search"/><input type="search" name="q" maxLength={200} placeholder="Job title or company" aria-label="Job title or company" /></label>
-          <label><Icon name="pin"/><input type="search" name="location" maxLength={160} placeholder="City or country" aria-label="City or country" /></label>
+          <label><Icon name="search"/><input type="search" enterKeyHint="search" name="q" maxLength={200} placeholder="Job title or company" aria-label="Job title or company" /></label>
+          <label><Icon name="pin"/><input type="search" enterKeyHint="search" name="location" maxLength={160} placeholder="City or country" aria-label="City or country" /></label>
           <div><button className="cm-btn">Search jobs <Icon name="right"/></button>
             {hasFilters && <button type="button" className="cm-plain" onClick={reset}>Clear filters</button>}
           </div>

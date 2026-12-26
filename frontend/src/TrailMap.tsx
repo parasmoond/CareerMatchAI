@@ -42,6 +42,7 @@ function mountainRoute() {
   }
   // Spread adjacent markers across the turns where the trail doubles back.
   const landmarks: Record<number, number[]> = {
+    3: [.15, .57, 1],
     4: [.23, .57, .85, 1],
     7: [.13, .29, .42, .60, .76, .87, 1],
     8: [.11, .24, .36, .50, .62, .75, .87, 1],

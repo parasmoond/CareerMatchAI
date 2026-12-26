@@ -6,7 +6,7 @@
   --office-studio: url("/work/studio.webp");
   --office-outlook: url("/work/outlook.webp");
 }
-@media (min-width:1601px), (min-resolution:1.5dppx) {
+@media (min-width:1601px), (min-width:1024px) and (min-resolution:1.5dppx) {
   :root {
     --office-district: url("/work/district-4k.webp");
     --office-hq: url("/work/headquarters-4k.webp");
@@ -25,6 +25,17 @@ body {
 button, input, textarea { font: inherit; }
 button { cursor: pointer; }
 button:disabled { opacity: .55; cursor: default; }
+
+@media (max-width:900px) {
+  :root {
+    --safe-top:env(safe-area-inset-top, 0px);
+    --safe-bottom:env(safe-area-inset-bottom, 0px);
+    --safe-side:max(env(safe-area-inset-left, 0px),env(safe-area-inset-right, 0px));
+    -webkit-text-size-adjust:100%;
+    text-size-adjust:100%;
+  }
+  :where(button, a, summary, select, input[type=checkbox]) {touch-action:manipulation}
+}
 
 :focus-visible {
   outline: 3px solid #327d70;

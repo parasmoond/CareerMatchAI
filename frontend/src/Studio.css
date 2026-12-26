@@ -78,11 +78,51 @@ html[data-theme] .workspace .chat-shell {background:radial-gradient(ellipse at 5
 .workspace .answer-index select {min-width:0;width:65%;max-width:18rem;min-height:36px;font-size:.85rem;padding-block:5px}
 html[data-theme] .workspace :is(.learn-banner,.trail-hero) h1 {font-family:var(--sans);font-weight:580;letter-spacing:-.05em}
 @media(min-width:901px) {
- .workspace .masthead {min-height:clamp(176px,14.25vw,218px);gap:18px}
+ .workspace .masthead,.workspace .desk-banner {min-height:clamp(154px,12.6vw,198px);gap:15px;padding-block:23px}
+ .workspace header .workspace-nav button {min-height:46px;gap:14px}
+ .workspace header .workspace-nav button[aria-current=page] svg {stroke-width:2.1}
+ .workspace header .workspace-nav .nav-count {background:var(--rail-hover);color:var(--rail-focus)}
+ .workspace header .profile-shortcut {min-height:48px}
+ html[data-theme] .workspace :is(.masthead,.desk-banner) h1 {font-size:clamp(2.65rem,4.45vw,4.7rem)}
+ .workspace .desk-tools .quiet-action,.workspace .desk-caption button {min-height:42px}
+ .workspace .job-query .query-field input {font-size:1rem}
+ .workspace .job-query:focus-within {
+   outline:1px solid color-mix(in srgb,var(--accent) 65%,var(--edge));outline-offset:2px;
+ }
+ html[data-theme] .workspace .job-query .query-field input:focus-visible {outline:0}
+ .workspace .learn .trail-copy h2 {font-family:var(--sans);font-weight:620;line-height:1.13;letter-spacing:-.04em}
+ .workspace .opening-card .job-topline>div {min-width:0}
+ html[data-theme] .workspace .opening-card .job-tools :is(button,a) {min-height:40px;font-size:.86rem}
+ .workspace .opening-card .job-description {font-size:1rem;line-height:1.72}
+ .workspace .opening-card .job-facts span {font-size:.86rem}
+ .workspace .chat-heading h1 {font-family:var(--sans)}
+ .workspace .chat-welcome > p {margin-bottom:34px;font-size:1.02rem}
+ html[data-theme] .workspace .chat-shell .chat-prompts button {
+   --prism-width:1.6px;min-height:112px;font-size:.94rem;border-radius:19px;
+   background:linear-gradient(140deg,var(--surface),var(--inner));
+ }
+ .workspace .chat-shell .chat-prompts svg {width:26px;height:26px}
  .workspace .opening-card h3 {font-size:clamp(1.13rem,1.42vw,1.44rem)}
  .workspace .result-cards[data-layout=grid] h3,.workspace .saved-grid h3 {font-size:1.12rem}
  .workspace .job-topline {gap:17px}
  .workspace .employer-mark {width:52px;height:52px}
+}
+@media(min-width:901px) and (max-width:1139px) {
+ main.workspace {--rail:210px;--gutter:22px}
+ .workspace header .brand {font-size:1rem;gap:6px}
+ .workspace header .brand i {width:28px;height:28px}
+ .workspace header .workspace-nav button {padding-inline:10px;gap:10px}
+ .workspace header .theme-actions .appearance-select {min-width:0;padding-left:30px}
+ .workspace header .appearance svg {left:8px}
+ .workspace .chat-shell .chat-prompts {gap:10px}
+}
+@media(min-width:901px) and (max-height:780px) {
+ html[data-theme] main.workspace {padding-top:calc(18px + var(--snow-clearance,0px))}
+ .workspace .masthead,.workspace .desk-banner {min-height:135px;padding-block:19px;gap:12px}
+ html[data-theme] .workspace :is(.masthead,.desk-banner) h1 {font-size:clamp(2.45rem,4vw,3.2rem)}
+ .workspace .masthead {margin-bottom:14px}
+ .workspace .catalogue {gap:13px}
+ .workspace .result-bar {margin-top:2px}
 }
 @media(max-width:900px) {
  .workspace .result-dock:not([hidden]) {left:50%}

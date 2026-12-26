@@ -196,3 +196,106 @@
  .cm-home .cm-header nav {padding:10px 9px;background:#080808be;border-radius:25px}
  .cm-header .cm-brand {font-size:1.1rem}
 }
+
+/* Keep primary actions visible while long sections move behind the header. */
+.cm-header nav .cm-menu-signup {display:none}
+@media(max-width:900px) {
+  html:has(.cm-home) {scroll-padding-top:calc(74px + var(--safe-top))}
+  .cm-home .cm-header {
+    padding:var(--safe-top) var(--safe-side) 0;
+    background:linear-gradient(120deg,#0c0a0af7,#0b0909ed);
+    box-shadow:0 1px 0 #fff2;
+  }
+  .cm-home .cm-header .cm-bar {min-height:66px}
+  .cm-home .cm-header .cm-brand {background:none;padding:0;letter-spacing:-.05em}
+  .cm-header .cm-bar .cm-actions {
+    padding:0;background:none;border:0;gap:clamp(5px,2vw,14px);font-size:.84rem;
+  }
+  .cm-header .cm-actions a:first-child {min-height:44px;padding-inline:5px}
+  .cm-header .cm-actions .cm-btn {min-height:44px;padding-inline:15px}
+  .cm-home .cm-section {padding-block:clamp(48px,8svh,82px)}
+  .cm-home .cm-board-head button,.cm-home .cm-sample-head button {width:44px;height:44px}
+  .cm-home .cm-board li label {width:44px;height:48px}
+  .cm-home .cm-board li {padding-inline:3px;min-height:82px}
+  .cm-home .cm-board li:has(:checked) {background:linear-gradient(90deg,#ff994417,transparent)}
+  .cm-home :is(.cm-board-foot,.cm-chat) button,.cm-home .cm-discover .cm-plain {min-height:44px}
+  .cm-home .cm-board-foot {gap:4px;line-height:1.4}
+  .cm-home .cm-discover-copy input {font-size:1rem}
+  .cm-home .cm-discover-copy form {margin-top:22px;gap:10px}
+  .cm-discover-copy form > div {margin-top:3px;gap:10px}
+  .cm-discover-copy form .cm-btn {flex:1;justify-content:center}
+  .cm-home .cm-discover .cm-section {gap:24px}
+  .cm-home .cm-sheet+.cm-waypoint {margin-top:clamp(32px,8svh,80px)}
+  .cm-home .cm-deck::after {height:6svh}
+  .cm-home .cm-foot-links nav a {display:flex;align-items:center;min-height:40px}
+  .cm-home footer .cm-bar {padding-bottom:calc(28px + var(--safe-bottom))}
+  .cm-home .cm-features article {padding:22px}
+  .cm-home .cm-night {min-height:65svh}
+  .cm-home .cm-night .cm-view {object-position:24% 70%}
+}
+@media(max-width:800px) {
+  .cm-home .cm-header .cm-menu {
+    width:44px;height:44px;border-radius:50%;background:#ffffff0e;border:1px solid #ffffff30;
+  }
+  .cm-home .cm-header .cm-bar {width:92%;gap:6px}
+  .cm-home .cm-header nav[data-open=true] {
+    max-height:calc(100dvh - var(--safe-top) - 66px);padding:8px max(5%,var(--safe-side)) calc(18px + var(--safe-bottom));
+    background:#0d0b0c;border-top:1px solid #ffffff18;border-radius:0 0 24px 24px;
+    box-shadow:0 32px 64px #0009;
+  }
+  .cm-home .cm-header nav a {
+    padding:15px 3px;justify-content:space-between;font-size:1.02rem;letter-spacing:-.025em;
+    width:100%;border-bottom:1px solid #ffffff17;
+  }
+  .cm-home .cm-header nav a:not(.cm-menu-signup)::before {
+    content:"";width:8px;height:8px;border:solid currentColor;border-width:1.5px 1.5px 0 0;
+    rotate:45deg;order:2;margin-right:5px;
+  }
+  .cm-header nav .cm-menu-signup {display:flex;color:var(--aqua)}
+  .cm-home .cm-header nav a:last-child {border:0}
+  .cm-home .cm-header .cm-actions .cm-btn {display:none}
+  .cm-header .cm-actions a:first-child {font-size:.88rem;padding:0 12px}
+  .cm-home .cm-header .cm-brand {font-size:clamp(1rem,4.6vw,1.18rem);gap:7px}
+  .cm-home .cm-header .cm-brand img {width:32px;height:32px}
+}
+@media(max-width:760px) {
+  .cm-home .cm-cover .cm-hero .cm-view {
+    height:89%;object-position:78% 24%;mask-image:linear-gradient(#000 55%,transparent 100%);
+  }
+  .cm-home .cm-hero::before {
+    background:linear-gradient(#05030355,transparent 34%,#08040355 48%,#070405bd 75%,#050405 96%);
+  }
+  .cm-home .cm-hero .cm-copy {
+    width:89%;max-width:580px;margin:0 auto max(5svh,calc(var(--safe-bottom) + 22px));
+  }
+  .cm-home .cm-hero .cm-copy h1 {
+    font-size:min(18.65vw,11.4svh,6rem);line-height:1;letter-spacing:-.064em;
+  }
+  .cm-home .cm-invite {gap:24px;margin-top:22px}
+  .cm-invite p {font-size:clamp(.96rem,4vw,1.12rem);line-height:1.5}
+  .cm-invite > div {display:grid;grid-template-columns:1fr 1.22fr;gap:9px}
+  .cm-home .cm-invite .cm-btn {
+    width:100%;justify-content:center;min-height:52px;padding:8px;
+    font-size:clamp(.79rem,3.6vw,.98rem);gap:7px;
+  }
+  .cm-home .cm-invite .cm-btn svg {width:17px}
+  .cm-home .cm-night h2 {font-size:clamp(3rem,13.8vw,5rem)}
+  .cm-home .cm-faq,.cm-assistant .cm-section {gap:26px}
+  .cm-home .cm-fields {padding-block:62px}
+  .cm-home .field-intro {gap:16px}
+  .cm-home .field-intro a {font-size:.84rem;padding:10px 16px}
+}
+@media(max-width:360px) {
+  .cm-home .cm-invite .cm-btn svg {display:none}
+  .cm-home .cm-invite p br {display:none}
+  .cm-home .cm-board {padding-inline:12px}
+  .cm-home .cm-board-head strong {font-size:1rem}
+}
+@media(max-height:540px) and (max-width:900px) {
+  .cm-home .cm-hero {min-height:430px}
+  .cm-home .cm-hero .cm-copy {align-self:end;margin:0 auto 24px}
+  .cm-home .cm-invite {margin-top:14px;gap:14px}
+}
+@media(prefers-reduced-motion:reduce) {
+  .cm-home .cm-header nav[data-open=true] {animation:none}
+}

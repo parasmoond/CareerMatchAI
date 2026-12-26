@@ -1,4 +1,5 @@
 import Icon from "./Icon"
+import ActionSheet from "./ActionSheet"
 import OpeningCard from "./OpeningCard"
 import { jobLocationHeaders } from "./session"
 import { useEffect, useRef, useState } from "react"
@@ -60,7 +61,7 @@ type Props = {
 }
 
 export default function EmployerJobs({ token, revision, disabled, saved, onSave }: Props) {
-  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState<"inline" | "sheet" | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
   const [layout, setLayout] = useState<Layout>(() => {
     try {
@@ -163,6 +164,8 @@ export default function EmployerJobs({ token, revision, disabled, saved, onSave 
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
+    if (filtersOpen === "sheet") setFiltersOpen(null)
+    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur()
 
     const selectedMode = form.get("mode")
     const mode = selectedMode === "keyword" || selectedMode === "semantic" ? selectedMode : "hybrid"
@@ -174,42 +177,70 @@ export default function EmployerJobs({ token, revision, disabled, saved, onSave 
     }, 0)
   }
 
-  const extra = [appliedFilters.company, appliedFilters.employment_type, appliedFilters.mode !== "hybrid"].filter(Boolean).length
+  const advanced = (["company","employment_type","mode"] as const)
+    .filter(key => appliedFilters[key] !== emptyFilters[key])
+  const extra = advanced.length
   const filtered = Boolean(extra || appliedFilters.q || appliedFilters.location)
   function clear() {
     formRef.current?.reset()
-    setFiltersOpen(false)
+    setFiltersOpen(null)
     load(emptyFilters, 0)
   }
+
+  const { company, employment_type, mode } = request.filters
+  const fields = <>
+    <label>Company<input name="company" maxLength={160} placeholder="Company name" defaultValue={company} /></label>
+    <label>Employment type<input name="employment_type" maxLength={80} placeholder="e.g. Internship" defaultValue={employment_type} /></label>
+    <label>Search mode
+      <select key={mode} name="mode" defaultValue={mode}>
+        <option value="hybrid">Hybrid</option><option value="semantic">Semantic</option>
+        <option value="keyword">Keyword</option>
+      </select>
+    </label>
+  </>
+  const reset = <button type="button" className="secondary" onClick={clear}>Clear all</button>
 
   return (
     <section className="card job-directory catalogue" aria-labelledby="find-jobs-heading">
       <form onSubmit={search} ref={formRef} className="job-query" role="search">
         <label className="query-field">
           <Icon name="search" size={21} /><span className="auth-sr">Keywords</span>
-          <input name="q" type="search" maxLength={200} placeholder="Title, skill or company" />
+          <input name="q" type="search" enterKeyHint="search" maxLength={200} placeholder="Job title or skill" />
         </label>
         <label className="query-field">
           <Icon name="pin" size={20}/><span className="auth-sr">Location</span>
-          <input name="location" type="search" maxLength={160} placeholder="City or country" />
+          <input name="location" type="search" enterKeyHint="search" maxLength={160} placeholder="City or country" />
         </label>
-        <button type="button" className="filter-toggle" aria-expanded={filtersOpen} aria-controls="more-filters"
-          onClick={() => setFiltersOpen(!filtersOpen)}><Icon name="sliders"/> Filters{extra > 0 && <b>{extra}</b>}</button>
-        <button type="submit" className={searching ? "working" : ""} disabled={searching}>
-          {searching ? "Searching…" : "Search jobs"}
+        <button type="button" className="filter-toggle" aria-expanded={!!filtersOpen} aria-controls="more-filters"
+          onClick={() => setFiltersOpen(filtersOpen ? null : matchMedia("(max-width: 660px)").matches ? "sheet" : "inline")}>
+          <Icon name="sliders"/> Filters{extra > 0 && <b>{extra}</b>}
         </button>
-        <div id="more-filters" hidden={!filtersOpen}>
-          <label>Company<input name="company" maxLength={160} placeholder="Company name" /></label>
-          <label>Employment type<input name="employment_type" maxLength={80} placeholder="e.g. Internship" /></label>
-          <label>Search mode
-            <select name="mode" defaultValue="hybrid">
-              <option value="hybrid">Hybrid</option><option value="semantic">Semantic</option>
-              <option value="keyword">Keyword</option>
-            </select>
-          </label>
-          <button type="button" className="secondary" onClick={clear}>Clear all</button>
-        </div>
+        <button type="submit" className={searching ? "working" : ""} disabled={searching} aria-label="Search jobs">
+          {searching ? "Searching…" : <span>Search<span className="search-suffix"> jobs</span></span>}
+        </button>
+        {filtersOpen === "sheet" ?
+          <ActionSheet id="more-filters" title="Job filters" close={() => setFiltersOpen(null)}
+            actions={<>{reset}<button type="submit" disabled={searching}>Apply filters</button></>}>
+            {fields}
+          </ActionSheet> :
+          <div id="more-filters" hidden={!filtersOpen}>{fields}{reset}</div>}
       </form>
+      {!searching && !error && extra > 0 && (
+        <div className="active-filters" role="group" aria-label="Applied filters">
+          {advanced.map(key => {
+            const value = appliedFilters[key]
+            const name = { company: "Company", employment_type: "Type", mode: "Mode" }[key]
+            return <button key={key} type="button" aria-label={`Remove ${name} filter, ${value}`}
+              onClick={() => {
+                const input = formRef.current?.elements.namedItem(key)
+                if (input instanceof HTMLInputElement || input instanceof HTMLSelectElement) input.value = emptyFilters[key]
+                load({ ...appliedFilters, [key]: emptyFilters[key] }, 0)
+              }}>
+              <span>{name} · <b>{value}</b></span><Icon name="close" size={15}/>
+            </button>
+          })}
+        </div>
+      )}
       <div className="result-bar">
         <h2 id="find-jobs-heading">{filtered ? "Search results" : "All jobs"}</h2>
         {filtered && <button type="button" className="clear-query" onClick={clear}>Clear search <Icon name="close" size={15}/></button>}
