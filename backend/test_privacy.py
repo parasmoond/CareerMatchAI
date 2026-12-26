@@ -2,12 +2,15 @@
 import asyncio
 from datetime import datetime, timedelta, timezone
 import json
+from io import BytesIO
 import os
 import unittest
 from unittest.mock import patch
 
 from fastapi import HTTPException, Response
 from pydantic import ValidationError
+from PIL import Image
+from pypdf import PdfReader
 from sqlalchemy import create_engine, insert, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.compiler import compiles, deregister
@@ -49,7 +52,7 @@ class PrivacyTests(unittest.TestCase):
                            estimated_minutes=20, learning_outcome="example"))
 
     def test_export_and_delete_are_scoped(self):
-        response = privacy.export_data(privacy.Verification(password=self.password), self.user)
+        response = privacy.export_data(privacy.Verification(password=self.password), self.user, "json")
         self.assertIn("no-store", response.headers["cache-control"])
         for forbidden in (b"secret", b"password", b"two", b"digest", b"content_hash"):
             self.assertNotIn(forbidden, response.body)
@@ -61,6 +64,44 @@ class PrivacyTests(unittest.TestCase):
             for column in (m.User.id, m.RoadmapTask.roadmap_id, m.ResumeEmbedding.user_id,
                            m.AccountSettings.user_id, m.ConfirmedResume.user_id):
                 self.assertEqual(db.scalars(select(column)).all(), [2])
+
+    def test_pdf_is_default_private_and_scoped(self):
+        with self.db.begin() as db:
+            db.execute(m.Job.__table__.insert().values(
+                id="opening", title="Support engineer", company="Example Labs", location="Pune",
+                work_mode="office", employment_type="Full time", description="Private job body",
+                required_skills=[], preferred_skills=[], is_sample=False))
+            db.execute(insert(m.SavedJob).values(user_id=1, job_id="opening"))
+        result = privacy.export_data(privacy.Verification(password=self.password), self.user)
+        self.assertEqual(result.media_type, "application/pdf")
+        self.assertIn(".pdf", result.headers["content-disposition"])
+        self.assertIn("no-store", result.headers["cache-control"])
+        report = PdfReader(BytesIO(result.body))
+        text = "\n".join(page.extract_text() for page in report.pages)
+        for value in ("one@example.org", "Support engineer", "Example Labs", "768 dimensions",
+                      "Learning progress", "WEEK", "Privacy and permissions"):
+            self.assertIn(value, text)
+        for secret in ("two", "secretone", "password", "Private job body"):
+            self.assertNotIn(secret, text)
+
+    def test_pdf_photo_and_overflow(self):
+        photo = BytesIO()
+        Image.new("RGB", (64, 64), "pink").save(photo, format="JPEG")
+        with self.db.begin() as db:
+            db.execute(m.AccountSettings.__table__.update().where(m.AccountSettings.user_id == 1)
+                       .values(photo=photo.getvalue()))
+            db.execute(m.ConfirmedResume.__table__.update().where(m.ConfirmedResume.user_id == 1)
+                       .values(content={"full_name": "प्रिया मेहता", "skills": ["C++", "R&D"],
+                                        "experience": ["A" * 4000, "Work <tag> & tools " * 300,
+                                                       "Final example"]}))
+        result = privacy.export_data(privacy.Verification(password=self.password), self.user)
+        report = PdfReader(BytesIO(result.body))
+        self.assertEqual(len(report.pages[0].images), 1)
+        self.assertGreater(len(report.pages), 2)
+        text = "".join(page.extract_text() for page in report.pages)
+        self.assertEqual(text.count("<tag>"), 300)
+        self.assertIn("Final example", text)
+        self.assertIn("Privacy and permissions", text)
 
     def test_reauthentication_and_confirmation(self):
         for payload in ({"user_id": 2, "confirmation": "DELETE"}, {"confirmation": "yes"}, {}):

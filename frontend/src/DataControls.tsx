@@ -60,14 +60,14 @@ export function DataControls({ close, ...props }: Props & { close: () => void })
         window.location.replace("/")
         return
       }
-      if (!response.headers.get("content-type")?.includes("application/json")) throw new Error("Download unavailable.")
+      if (!response.headers.get("content-type")?.includes("application/pdf")) throw new Error("PDF unavailable. Refresh the page and try again.")
       const link = document.createElement("a")
       link.href = URL.createObjectURL(await response.blob())
-      link.download = "careermatchai-data.json"
+      link.download = "CareerMatchAI-Profile.pdf"
       link.click()
       window.setTimeout(()=>URL.revokeObjectURL(link.href), 30000)
       setAction(undefined)
-      report("Download requested. Keep the file private.")
+      report("PDF download started. Keep the file private.")
     } catch (error) {
       report(error instanceof Error ? error.message : "Please retry.")
     } finally {
@@ -85,12 +85,12 @@ export function DataControls({ close, ...props }: Props & { close: () => void })
       <section>
         <h3>Your account</h3>
         {!action ? <div className="privacy-actions">
-          <button onClick={()=>{report("");setAction("export")}}>Download my data</button>
+          <button onClick={()=>{report("");setAction("export")}}><Icon name="file"/>Download my data (PDF)</button>
           <button className="remove-account" onClick={()=>{report("");setAction("delete")}}>Delete account</button>
         </div> : <form onSubmit={submit}>
           <p>{removing
             ? "This permanently deletes your account, résumé, profile, saved jobs, preferences, feedback and learning progress from the live database. You can’t undo it."
-            : "Your JSON file includes private details, your résumé, preferences and saved activity. Save it only on a trusted device."}</p>
+            : "Your PDF includes your profile, résumé, job activity and learning progress. Save it only on a trusted device."}</p>
           <label className="identity-field">Current password
             <input name="password" type="password" autoComplete="current-password" required maxLength={128}/>
           </label>
@@ -100,7 +100,7 @@ export function DataControls({ close, ...props }: Props & { close: () => void })
           <div className="privacy-actions">
             <button type="button" disabled={pending} onClick={()=>{report("");setAction(undefined)}}>Cancel</button>
             <button type="submit" disabled={pending} className={removing ? "remove-account" : ""}>
-              {pending ? "Working…" : removing ? "Permanently delete account" : "Download JSON"}
+              {pending ? (removing ? "Deleting…" : "Preparing PDF…") : removing ? "Permanently delete account" : "Download PDF"}
             </button>
           </div>
         </form>}

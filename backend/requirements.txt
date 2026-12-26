@@ -25,6 +25,8 @@ pydantic==2.14.4
 pydantic_core==2.50.5
 PyJWT==2.15.1
 pypdf==7.2.0
+reportlab[shaping]==5.2.0
+uharfbuzz==0.57.0
 python-dotenv==1.2.4
 python-multipart==0.0.34
 SQLAlchemy==2.1.9

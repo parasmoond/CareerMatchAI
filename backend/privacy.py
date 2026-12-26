@@ -13,6 +13,7 @@ from backend import models as m
 from backend.auth import RegisteredUser, get_current_user, password_hasher
 from backend.config import ai_permitted
 from backend.database import engine
+from backend.source_policy import publication_filters
 from backend.usage import NOTICE_VERSION, enabled, reserve
 
 router = APIRouter(prefix="/profile/privacy", tags=["Privacy"])
@@ -83,7 +84,8 @@ FIELDS = {
 
 
 @router.post("/export")
-def export_data(request: Verification, user: RegisteredUser = Depends(get_current_user)):
+def export_data(request: Verification, user: RegisteredUser = Depends(get_current_user),
+                format: Literal["pdf", "json"] = "pdf"):
     with engine.begin() as conn:
         data = {"account": verify(conn, user, request)}
         for model, fields in FIELDS.items():
@@ -93,6 +95,22 @@ def export_data(request: Verification, user: RegisteredUser = Depends(get_curren
             else:
                 statement = statement.where(model.user_id == user.id)
             data[model.__tablename__] = [dict(r) for r in conn.execute(statement).mappings()]
+        jobs = {}
+        if format == "pdf":
+            ids = {r["job_id"] for key in ("saved_jobs", "job_feedback") for r in data[key]}
+            for row in data["job_search_interest"]:
+                ids.update(row["job_ids"])
+            if ids:
+                rows = conn.execute(select(m.Job.id, m.Job.title, m.Job.company, m.Job.location)
+                                    .where(m.Job.id.in_(ids), *publication_filters()))
+                jobs = {r.id: r for r in rows}
+    if format == "pdf":
+        # Load fonts only for downloads, after the database locks have been released.
+        from backend.candidate_pdf import render_report
+        return Response(render_report(data, jobs), media_type="application/pdf", headers={
+            "Cache-Control": "private, no-store",
+            "Content-Disposition": 'attachment; filename="CareerMatchAI-Profile.pdf"',
+        })
     for profile in data["account_settings"]:
         photo = profile.pop("photo")
         if photo:
