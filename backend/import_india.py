@@ -1,18 +1,12 @@
 """Refresh India employer feeds, or search LinkedIn and Naukri with --query."""
 import argparse
-import json
 import re
 import sys
-from datetime import datetime, timezone
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
 from uuid import UUID
 
-from sqlalchemy import text, update
-from sqlalchemy.dialects.postgresql import insert
-
+from backend.catalogue_sync import fetch_json, sync_feed
 from backend.database import engine
-from backend.models import Job
 from backend.source_policy import SourceDisabled, require_source
 from backend.description_text import clean_description
 
@@ -38,66 +32,65 @@ def india_location(post):
         return location if re.search(r"\bindia\b", location, re.I) and len(location) <= 160 else location[:153] + ", India"
 
 
-def refresh(board, company):
-    greenhouse = board in GREENHOUSE
-    provider = "greenhouse" if greenhouse else "ashby"
-    source = f"{provider}:in:{board.lower()}"
+def board_source(board):
+    provider = "greenhouse" if board in GREENHOUSE else "ashby"
+    return f"{provider}:in:{board.lower()}"
+
+
+def refresh(board, company, *, deadline=None):
+    source = board_source(board)
+    return sync_feed(engine, source, lambda: fetch_jobs(board, company, deadline), deadline=deadline)
+
+
+def fetch_jobs(board, company, deadline=None):
+    source = board_source(board)
     require_source(source)
-    with engine.begin() as conn:
-        conn.execute(text("SELECT pg_advisory_xact_lock(hashtext(:source))"), {"source": source})
-        url = (f"https://boards-api.greenhouse.io/v1/boards/{board}/jobs?content=true"
-               if greenhouse else f"https://api.ashbyhq.com/posting-api/job-board/{board}")
-        request = Request(url,
-                          headers={"Accept": "application/json", "User-Agent": "CareerMatchAI/1.0"})
-        with urlopen(request, timeout=45) as response:
-            postings = json.load(response)["jobs"]
-        if not isinstance(postings, list):
-            raise ValueError("Unexpected jobs payload")
-        now = datetime.now(timezone.utc)
-        records = {}
-        for post in postings:
-            if greenhouse:
-                location = india_location({"location": post["location"]["name"]})
-                if not location:
-                    continue
-                apply = post["absolute_url"]
-                if urlsplit(apply).scheme != "https" or not urlsplit(apply).hostname:
-                    raise ValueError("Invalid employer posting link")
-                key = f"{source}:{int(post['id'])}"
-                description = clean_description(post["content"]).strip()
-                if not description:
-                    raise ValueError("Missing description")
-                records[key] = dict(id=key, source=source, title=post["title"][:160], company=company,
-                                    location=location, employment_type="See listing", work_mode="See listing",
-                                    description=description, apply_url=apply, active=True, is_sample=False,
-                                    last_seen=now, required_skills=[], preferred_skills=[])
-                continue
-            if post.get("isListed") is not True:
-                continue
-            location = india_location(post)
+    greenhouse = board in GREENHOUSE
+    url = (f"https://boards-api.greenhouse.io/v1/boards/{board}/jobs?content=true"
+           if greenhouse else f"https://api.ashbyhq.com/posting-api/job-board/{board}")
+    payload = fetch_json(url, deadline)
+    postings = payload["jobs"]
+    if not isinstance(postings, list) or payload.get("meta", {}).get("total", len(postings)) != len(postings):
+        raise ValueError("Incomplete jobs payload")
+    records = {}
+    for post in postings:
+        if greenhouse:
+            location = india_location({"location": post["location"]["name"]})
             if not location:
                 continue
-            link = urlsplit(post["jobUrl"])
-            if link.scheme != "https" or link.hostname != "jobs.ashbyhq.com":
-                raise ValueError("Unexpected posting URL")
-            key = f"{source}:{UUID(link.path.rstrip('/').split('/')[-1])}"
-            apply = post["applyUrl"]
-            if urlsplit(apply).scheme != "https" or urlsplit(apply).hostname != link.hostname:
-                raise ValueError("Unexpected application URL")
-            description = post["descriptionPlain"].strip()
+            apply = post["absolute_url"]
+            if urlsplit(apply).scheme != "https" or not urlsplit(apply).hostname:
+                raise ValueError("Invalid employer posting link")
+            key = f"{source}:{int(post['id'])}"
+            description = clean_description(post["content"]).strip()
             if not description:
                 raise ValueError("Missing description")
             records[key] = dict(id=key, source=source, title=post["title"][:160], company=company,
-                                location=location, employment_type=post.get("employmentType") or "Unspecified",
-                                work_mode=post.get("workplaceType") or ("Remote" if post.get("isRemote") else "Unspecified"),
+                                location=location, employment_type="See listing", work_mode="See listing",
                                 description=description, apply_url=apply, active=True, is_sample=False,
-                                last_seen=now, required_skills=[], preferred_skills=[])
-        conn.execute(update(Job).where(Job.source == source).values(active=False))
-        for record in records.values():
-            stmt = insert(Job).values(**record)
-            fields = {k: stmt.excluded[k] for k in record if k not in {"id", "required_skills", "preferred_skills"}}
-            conn.execute(stmt.on_conflict_do_update(index_elements=[Job.id], set_=fields))
-    print(f"{company}: {len(records)} active India listings from {len(postings)} board postings.")
+                                required_skills=[], preferred_skills=[])
+            continue
+        if post["isListed"] is not True:
+            continue
+        location = india_location(post)
+        if not location:
+            continue
+        link = urlsplit(post["jobUrl"])
+        if link.scheme != "https" or link.hostname != "jobs.ashbyhq.com":
+            raise ValueError("Unexpected posting URL")
+        key = f"{source}:{UUID(link.path.rstrip('/').split('/')[-1])}"
+        apply = post["applyUrl"]
+        if urlsplit(apply).scheme != "https" or urlsplit(apply).hostname != link.hostname:
+            raise ValueError("Unexpected application URL")
+        description = post["descriptionPlain"].strip()
+        if not description:
+            raise ValueError("Missing description")
+        records[key] = dict(id=key, source=source, title=post["title"][:160], company=company,
+                            location=location, employment_type=post.get("employmentType") or "Unspecified",
+                            work_mode=post.get("workplaceType") or ("Remote" if post.get("isRemote") else "Unspecified"),
+                            description=description, apply_url=apply, active=True, is_sample=False,
+                            required_skills=[], preferred_skills=[])
+    return records.values()
 
 
 def main():
@@ -127,7 +120,8 @@ def main():
     refreshed = 0
     for board, company in (BOARDS | GREENHOUSE).items():
         try:
-            refresh(board, company)
+            total = refresh(board, company)
+            print(f"{company}: {total} active India listings.")
             refreshed += 1
         except SourceDisabled as exc:
             print(exc, file=sys.stderr)

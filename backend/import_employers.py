@@ -1,19 +1,13 @@
 """Import active listings from Arbeitnow's multi-employer European and UK feeds."""
-from datetime import datetime, timezone
 from hashlib import sha256
 from html.parser import HTMLParser
-import json
 import re
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
 
-from sqlalchemy import text, update
-from sqlalchemy.dialects.postgresql import insert
-
+from backend.catalogue_sync import fetch_json, sync_feed
 from backend.database import engine
 from backend.description_text import clean_description
-from backend.models import Job
 from backend.source_policy import SourceDisabled, require_source
 
 
@@ -41,7 +35,7 @@ class DescriptionParser(HTMLParser):
         self.parts.append(data)
 
 
-def fetch_jobs(host, source):
+def fetch_jobs(host, source, deadline=None):
     require_source(source)
     if FEEDS.get(source.removeprefix("arbeitnow:")) != host:
         raise ValueError("Unexpected feed host.")
@@ -49,9 +43,9 @@ def fetch_jobs(host, source):
     rows = {}
     while True:
         url = f"https://{host}/api/job-board-api?page={page}"
-        request = Request(url, headers={"Accept": "application/json", "User-Agent": "CareerMatchAI/0.1 (job catalogue importer)"})
-        with urlopen(request, timeout=45) as response:
-            result = json.load(response)
+        result = fetch_json(url, deadline)
+        if not isinstance(result["data"], list) or (not result["data"] and result["links"]["next"]):
+            raise ValueError("Incomplete results")
         previous_count = len(rows)
         for post in result["data"]:
             link = post["url"]
@@ -83,22 +77,9 @@ def fetch_jobs(host, source):
             raise ValueError("Pagination stopped making progress; catalogue preserved.")
         page += 1
 
-# here python writes rows , insert in postgresql in job table
-def refresh(region, host):
+def refresh(region, host, *, deadline=None):
     source = f"arbeitnow:{region}"
-    require_source(source)
-    with engine.begin() as connection:
-        connection.execute(text("SELECT pg_advisory_xact_lock(hashtext(:source))"), {"source": source})
-        rows = fetch_jobs(host, source)
-        now = datetime.now(timezone.utc)
-        connection.execute(update(Job).where(Job.source == source).values(active=False))
-        for start in range(0, len(rows), 200):
-            batch = [dict(row, last_seen=now) for row in rows[start:start + 200]]
-            statement = insert(Job).values(batch)
-            fields = {key: statement.excluded[key] for key in batch[0]
-                      if key not in {"id", "required_skills", "preferred_skills"}}
-            connection.execute(statement.on_conflict_do_update(index_elements=[Job.id], set_=fields))
-    print(f"{region}: {len(rows)} postings from {len({r['company'] for r in rows})} employers.")
+    return sync_feed(engine, source, lambda: fetch_jobs(host, source, deadline), deadline=deadline)
 
 
 if __name__ == "__main__":
@@ -107,7 +88,8 @@ if __name__ == "__main__":
     refreshed = False
     for region, host in FEEDS.items():
         try:
-            refresh(region, host)
+            total = refresh(region, host)
+            print(f"{region}: {total} postings.")
             refreshed = True
         except SourceDisabled as exc:
             print(exc, file=sys.stderr)

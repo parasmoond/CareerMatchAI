@@ -1,18 +1,12 @@
 """Refresh one employer's published Lever postings."""
 import argparse
-from datetime import datetime, timezone
-import json
 import re
 from html.parser import HTMLParser
 from urllib.parse import urlencode, urlsplit
-from urllib.request import Request, urlopen
 
-from sqlalchemy import text, update
-from sqlalchemy.dialects.postgresql import insert
-
+from backend.catalogue_sync import fetch_json, sync_feed
 from backend.database import engine
 from backend.description_text import clean_description
-from backend.models import Job
 from backend.source_policy import require_source
 
 
@@ -45,15 +39,14 @@ def posting_description(post):
     return clean_description("\n\n".join(part.strip() for part in sections if part.strip()))
 
 
-def download(board):
+def download(board, deadline=None):
     require_source(f"lever:{board}")
     rows = []
     seen = set()
     while True:
         query = urlencode({"mode": "json", "limit": 100, "skip": len(rows)})
         url = f"https://api.lever.co/v0/postings/{board}?{query}"
-        with urlopen(Request(url, headers={"Accept": "application/json"}), timeout=30) as response:
-            page = json.load(response)
+        page = fetch_json(url, deadline)
         if not isinstance(page, list):
             raise ValueError("Unexpected feed response.")
         if not page:
@@ -65,27 +58,24 @@ def download(board):
             rows.append(post)
 
 
-def refresh(board, company, posting_id=None):
+def refresh(board, company, posting_id=None, *, deadline=None):
     if not re.fullmatch(r"[a-zA-Z0-9-]{1,48}", board):
         raise ValueError("Use the board slug from the employer's Lever URL.")
     board = board.lower()
     source = f"lever:{board}"
     require_source(source)
-    with engine.begin() as connection:
-        connection.execute(text("SELECT pg_advisory_xact_lock(hashtext(:source))"), {"source": source})
+
+    def fetch():
         if posting_id:
             if not re.fullmatch(r"[a-zA-Z0-9-]+", posting_id):
                 raise ValueError("Invalid Lever posting ID.")
             url = f"https://api.lever.co/v0/postings/{board}/{posting_id}?mode=json"
-            with urlopen(url, timeout=30) as response:
-                post = json.load(response)
+            post = fetch_json(url, deadline)
             if post.get("id") != posting_id:
                 raise ValueError("Unexpected posting ID.")
             postings = [post]
         else:
-            postings = download(board)
-            connection.execute(update(Job).where(Job.source == source).values(active=False))
-        now = datetime.now(timezone.utc)
+            postings = download(board, deadline)
         for post in postings:
             link = post["applyUrl"]
             parsed = urlsplit(link)
@@ -97,13 +87,11 @@ def refresh(board, company, posting_id=None):
                 employment_type=categories.get("commitment") or "Unspecified",
                 work_mode=post.get("workplaceType") or "Unspecified",
                 description=posting_description(post), source=source, apply_url=link,
-                active=True, last_seen=now, is_sample=False,
+                active=True, is_sample=False,
             )
-            statement = insert(Job).values(
-                id=f"{source}:{post['id']}", required_skills=[], preferred_skills=[], **fields
-            )
-            connection.execute(statement.on_conflict_do_update(index_elements=[Job.id], set_=fields))
-    return len(postings)
+            yield dict(id=f"{source}:{post['id']}", required_skills=[], preferred_skills=[], **fields)
+
+    return sync_feed(engine, source, fetch, full=not posting_id, deadline=deadline)
 
 
 if __name__ == "__main__":

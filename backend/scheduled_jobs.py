@@ -1,16 +1,52 @@
 """Authenticated Vercel Cron entrypoints for bounded catalogue batches."""
+import logging
 import os
 import secrets
 import time
+from functools import partial
 from typing import Literal
 
 from fastapi import APIRouter, Header, HTTPException, Response
 
-from backend import preparation_worker as worker
+from backend import import_employers, import_india, import_lever, preparation_worker as worker
+from backend.source_policy import approved_sources
 from backend.config import ai_permitted, limit, production
 from backend.usage import actor, worker_deadline
 
 router = APIRouter()
+log = logging.getLogger("uvicorn.error")
+
+
+def collect_jobs(response):
+    # Restrict hosts and board identifiers to the existing connectors.
+    allowed = approved_sources() or set()
+    feeds = {
+        import_india.board_source(board): partial(import_india.refresh, board, company)
+        for board, company in (import_india.BOARDS | import_india.GREENHOUSE).items()
+    }
+    for source in sorted(allowed):
+        if source.startswith("lever:"):
+            board = source.split(":")[1]
+            feeds[source] = partial(import_lever.refresh, board, "Zoox" if board == "zoox" else board)
+    for region, host in import_employers.FEEDS.items():
+        feeds[f"arbeitnow:{region}"] = partial(import_employers.refresh, region, host)
+
+    deadline = time.monotonic() + 250
+    refreshed = {}
+    failed = {source: "Unconfigured board" for source in allowed - feeds.keys()}
+    for source, refresh in feeds.items():
+        if source not in allowed:
+            continue
+        try:
+            refreshed[source] = refresh(deadline=deadline)
+        except Exception as exc:
+            failed[source] = type(exc).__name__
+            log.warning("Import failed for %s (%s, HTTP %s)", source, type(exc).__name__,
+                        getattr(exc, "code", "unknown"))
+    if failed:
+        response.status_code = 503
+    log.info("Catalogue refresh: %d feeds saved, %d failed", len(refreshed), len(failed))
+    return {"stage": "collect", "refreshed": refreshed, "failed": failed}
 
 
 class TimeLimit:
@@ -22,12 +58,17 @@ class TimeLimit:
 
 
 @router.get("/cron/{stage}", include_in_schema=False)
-def scheduled_batch(stage: Literal["rules", "embeddings"], response: Response,
+def scheduled_batch(stage: Literal["collect", "rules", "embeddings"], response: Response,
                     authorization: str = Header(default="")):
     secret = os.getenv("CRON_SECRET")
     if not secret or not secrets.compare_digest(authorization.encode(), f"Bearer {secret}".encode()):
         raise HTTPException(401, "Unauthorized")
-    if not production(os.environ) or not ai_permitted() or not os.getenv("GEMINI_API_KEY"):
+    if not production(os.environ):
+        raise HTTPException(503, "Worker unavailable")
+    response.headers["Cache-Control"] = "no-store"
+    if stage == "collect":
+        return collect_jobs(response)
+    if not ai_permitted() or not os.getenv("GEMINI_API_KEY"):
         raise HTTPException(503, "Worker unavailable")
     if not limit("AI_DAILY_CENTS") or not limit("AI_WORKER_DAILY_CENTS"):
         raise HTTPException(503, "Worker budget disabled")
@@ -46,7 +87,6 @@ def scheduled_batch(stage: Literal["rules", "embeddings"], response: Response,
     finally:
         worker_deadline.reset(window)
         actor.reset(identity)
-    response.headers["Cache-Control"] = "no-store"
     if results.get("provider_error") or results.get("embed:error"):
         response.status_code = 503
     return {"stage": stage, "attempts": sum(results.values()), "results": dict(results)}

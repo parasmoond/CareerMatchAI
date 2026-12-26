@@ -113,7 +113,17 @@ Read the [production review](docs/production-review.md) before launch. The produ
 
 ### Background worker and usage limits
 
-For a repository-root Vercel deployment, use the two daily schedules in `vercel.json`. Set a random production-only `CRON_SECRET` of at least 32 bytes in Vercel, along with the approved sources, Gemini settings, positive budgets and both daily attempt limits. Redeploy after changing variables. Rules run in the 01:00 UTC hour and embeddings in the 03:00 UTC hour. Runs stop starting work before the function timeout. Check the Vercel Cron Jobs dashboard and PostgreSQL `preparation_attempts` for outcomes. These jobs process existing listings only.
+The repository-root Vercel deployment uses three daily schedules in `vercel.json`. Set a random production-only `CRON_SECRET` of at least 32 bytes in Vercel. Redeploy after changing variables.
+
+| UTC hour | Endpoint | Purpose |
+|---|---|---|
+| 23 | `/api/cron/collect` | Refresh employer feeds in `APPROVED_JOB_SOURCES`. No Gemini calls. |
+| 01 | `/api/cron/rules` | Prepare matching criteria for eligible listings. |
+| 03 | `/api/cron/embeddings` | Index listings, prioritizing match-ready jobs. |
+
+Collection supports configured India boards, Arbeitnow regions and Lever slugs. Only explicitly approved sources run. A complete nonempty snapshot updates existing IDs, adds new IDs and closes missing jobs for that source. Empty or invalid snapshots preserve the previous catalogue for review. Check Vercel logs and `jobs.last_seen` by source. A 503 on one feed can coexist with successful updates on others.
+
+The two AI schedules require approved Gemini settings, positive budgets and both daily attempt limits. Check `preparation_attempts` for outcomes.
 
 The standalone service below is an alternative for Railway. Run only one scheduler.
 
