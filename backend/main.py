@@ -2,8 +2,7 @@ import os
 from contextlib import asynccontextmanager
 from threading import Event, Thread
 
-import psycopg
-from backend.config import database_tls, production, validate_production
+from backend.config import production, validate_production
 from backend.http_security import ProductionHTTP, private_validation_error
 from fastapi.exceptions import RequestValidationError
 from fastapi import Depends, FastAPI, HTTPException
@@ -19,6 +18,9 @@ from backend.roadmap_engine import router as roadmap_router
 from backend.auth import router as auth_router
 from backend.roadmap_storage import router as roadmap_storage_router
 from backend.preference_engine import router as preference_engine_router
+from backend.database import engine
+from sqlalchemy.exc import SQLAlchemyError
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -68,25 +70,15 @@ def liveness() -> dict[str, str]:
 @app.get("/health/ready")
 def readiness() -> dict[str, str]:
     try:
-        with psycopg.connect(
-            host=os.getenv("POSTGRES_HOST", "127.0.0.1"),
-            port=os.getenv("POSTGRES_PORT", "5432"),
-            dbname=os.environ["POSTGRES_DB"],
-            user=os.environ["POSTGRES_USER"],
-            password=os.environ["POSTGRES_PASSWORD"],
-            connect_timeout=3,
-            options="-c statement_timeout=3000",
-            **database_tls(os.environ),
-        ) as connection:
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT '[1,0]'::vector <=> '[1,0]'::vector")
-                row = cursor.fetchone()
-    except KeyError as exc:
-        raise HTTPException(503, "Database configuration is incomplete.") from exc
-    except psycopg.Error as exc:
+        with engine.begin() as connection:
+            connection.exec_driver_sql("SET LOCAL statement_timeout = '3000ms'")
+            distance = connection.exec_driver_sql(
+                "SELECT '[1,0]'::vector <=> '[1,0]'::vector"
+            ).scalar_one()
+    except SQLAlchemyError as exc:
         raise HTTPException(503, "Database readiness check failed.") from exc
 
-    if row is None or row[0] != 0:
+    if distance != 0:
         raise HTTPException(503, "Vector readiness check failed.")
 
     return {"service": "CareerMatchAI", "status": "ready"}
