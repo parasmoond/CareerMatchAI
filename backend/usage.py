@@ -25,6 +25,7 @@ class UsageLimit(HTTPException):
 
 
 actor: ContextVar[str | None] = ContextVar("request_actor", default=None)
+worker_deadline: ContextVar[float | None] = ContextVar("worker_deadline", default=None)
 
 
 def enabled():
@@ -99,6 +100,12 @@ RATES = {"gemini-3.5-flash-lite": (300, 2500), "gemini-embedding-2": (200, 0)}
 
 
 def gemini_json(request, *, timeout: int, output_limit: int = 8192):
+    deadline = worker_deadline.get()
+    if deadline is not None:
+        remaining = int(deadline - time.monotonic())
+        if remaining < 5:
+            raise UsageLimit(503, "Scheduled processing window ended.")
+        timeout = min(timeout, remaining)
     if not ai_permitted():
         raise UsageLimit(503, "AI processing is disabled pending a data privacy review.")
     if not enabled():

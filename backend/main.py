@@ -7,6 +7,7 @@ from backend.http_security import ProductionHTTP, private_validation_error
 from fastapi.exceptions import RequestValidationError
 from fastapi import Depends, FastAPI, HTTPException
 from backend.usage import request_limits
+from backend.scheduled_jobs import router as scheduled_router
 from backend.career_assistant import router as assistant_router
 from backend.jobs import router as jobs_router
 from backend.assistant_chat import router as assistant_chat_router
@@ -50,6 +51,7 @@ if deployed:
     app.add_exception_handler(RequestValidationError, private_validation_error)
 
 app.include_router(auth_router)
+app.include_router(scheduled_router)
 
 app.include_router(profile_router)
 app.include_router(account_router)

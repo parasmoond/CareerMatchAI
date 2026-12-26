@@ -113,6 +113,10 @@ Read the [production review](docs/production-review.md) before launch. The produ
 
 ### Background worker and usage limits
 
+For a repository-root Vercel deployment, use the two daily schedules in `vercel.json`. Set a random production-only `CRON_SECRET` of at least 32 bytes in Vercel, along with the approved sources, Gemini settings, positive budgets and both daily attempt limits. Redeploy after changing variables. Rules run in the 01:00 UTC hour and embeddings in the 03:00 UTC hour. Runs stop starting work before the function timeout. Check the Vercel Cron Jobs dashboard and PostgreSQL `preparation_attempts` for outcomes. These jobs process existing listings only.
+
+The standalone service below is an alternative for Railway. Run only one scheduler.
+
 After migrating the schema, deploy a separate background service from the same repository root. Give it the same database, Gemini key, daily AI budgets and job settings as the API. Set `APP_ENV=production`, use one replica and run `python -m backend.preparation_worker --serve`. It needs no public domain, HTTP health check, email or JWT secrets. Use `python -m backend.preparation_worker --report` with the same environment to check coverage and estimated spend.
 
 The [production template](infra/railway.env.example) uses these starting values.
