@@ -112,7 +112,8 @@ class EmailFlowTests(unittest.TestCase):
         # SQLite returns timestamps without timezones, unlike PostgreSQL.
         with patch.object(auth, "datetime") as clock:
             clock.now.return_value = datetime.now(timezone.utc).replace(tzinfo=None)
-            auth.register_account(auth.RegisterRequest(email=self.email.email, password=old_password, code=code))
+            auth.register_account(auth.RegisterRequest(email=self.email.email, password=old_password,
+                                                       code=code, signup_notice=auth.NOTICE_VERSION))
         pending = BackgroundTasks()
         auth.forgot_password(self.email, pending)
         asyncio.run(pending())

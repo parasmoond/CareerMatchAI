@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import Icon from "./Icon"
+import { AIChoice, DataControls } from "./DataControls"
+import { readChoice, type Choice } from "./privacyApi"
 
 type Account = { display_name: string | null; email: string; created_at: string; photo: string | null }
 type Props = {
@@ -54,7 +56,8 @@ function limit(image: HTMLImageElement, crop: Crop) {
   return { ...crop, x: clamp(crop.x, (w*scale-1)/2), y: clamp(crop.y, (h*scale-1)/2) }
 }
 
-function Editor({ account, update, close, ...props }: Props & {
+function Editor({ account, update, close, privacy, ...props }: Props & {
+  privacy: () => void
   account: Account; update: (value: Account) => void; close: () => void
 }) {
   const [name,setName] = useState(account.display_name ?? "")
@@ -189,6 +192,9 @@ function Editor({ account, update, close, ...props }: Props & {
             onClick={()=>dismiss(()=>{close(); props.navigate(page)})}>
             <Icon name={i ? "bookmark":"file"}/>{page}<b>{i ? props.saved : props.skills+" skills"}</b>
           </button>)}
+          <button type="button" className="open-privacy" onClick={()=>dismiss(privacy)}>
+            <Icon name="lock"/>Privacy and data<b>AI permissions, download and deletion</b>
+          </button>
         </div>
         {error && <p role="alert">{error}</p>}
         <div className="identity-footer">
@@ -201,6 +207,9 @@ function Editor({ account, update, close, ...props }: Props & {
 }
 
 export default function ProfileMenu(props: Props) {
+  const [choice, setChoice] = useState<Choice>()
+  const [privacy, setPrivacy] = useState(false)
+  const [later, setLater] = useState(false)
   const [account,setAccount] = useState<Account>()
   const [open,setOpen] = useState(false)
   const [error,setError] = useState("")
@@ -209,6 +218,9 @@ export default function ProfileMenu(props: Props) {
   const {token,resumeName} = props
   useEffect(()=>{
     const controller = new AbortController()
+    readChoice(token, controller.signal).then(value=>{
+      if (!controller.signal.aborted) setChoice(value)
+    }).catch(()=>{ /* Account controls offer a retry. AI stays off by default. */ })
     accountRequest(token,{ signal: controller.signal }).then(setAccount).catch(err=>{
       if (!controller.signal.aborted) setError(err.message)
     })
@@ -227,7 +239,17 @@ export default function ProfileMenu(props: Props) {
       <span>{name || "Your profile"}<small>Account settings</small></span>
     </button>
     {saved && createPortal(<div className="account-toast" role="status"><Icon name="check"/>Profile updated</div>,document.body)}
+    {!open && !privacy && !later && choice?.available && choice.allowed === null &&
+      <Overlay title="Optional AI features" close={()=>setLater(true)}>
+        <div className="identity-body privacy-body">
+          <AIChoice choice={choice} token={token} update={setChoice} />
+        </div>
+      </Overlay>}
+    {privacy && <Overlay title="Privacy and data" close={()=>setPrivacy(false)}>
+      <DataControls token={token} choice={choice} update={setChoice} close={()=>setPrivacy(false)}/>
+    </Overlay>}
     {open && (account ? <Editor {...props} account={account} close={close}
+      privacy={()=>{close();setPrivacy(true)}}
       update={value=>{setAccount(value); close(); setSaved(true)}}/> :
       <Overlay title="Account settings" close={close}><div className="identity-body">
         <p role="status">{error || "Loading your profile…"}</p>

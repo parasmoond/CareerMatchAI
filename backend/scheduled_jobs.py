@@ -12,8 +12,10 @@ from backend import import_employers, import_india, import_lever, preparation_wo
 from backend.source_policy import approved_sources
 from backend.config import ai_permitted, limit, production
 from backend.usage import actor, worker_deadline
+from backend.operations import cleanup, record_run, router as operations_router
 
 router = APIRouter()
+router.include_router(operations_router)
 log = logging.getLogger("uvicorn.error")
 
 
@@ -58,7 +60,7 @@ class TimeLimit:
 
 
 @router.get("/cron/{stage}", include_in_schema=False)
-def scheduled_batch(stage: Literal["collect", "rules", "embeddings"], response: Response,
+def scheduled_batch(stage: Literal["collect", "rules", "embeddings", "cleanup"], response: Response,
                     authorization: str = Header(default="")):
     secret = os.getenv("CRON_SECRET")
     if not secret or not secrets.compare_digest(authorization.encode(), f"Bearer {secret}".encode()):
@@ -66,6 +68,18 @@ def scheduled_batch(stage: Literal["collect", "rules", "embeddings"], response: 
     if not production(os.environ):
         raise HTTPException(503, "Worker unavailable")
     response.headers["Cache-Control"] = "no-store"
+    try:
+        result = run_batch(stage, response)
+    except Exception:
+        record_run(stage, False)
+        raise
+    record_run(stage, (response.status_code or 200) < 400)
+    return result
+
+
+def run_batch(stage, response):
+    if stage == "cleanup":
+        return cleanup()
     if stage == "collect":
         return collect_jobs(response)
     if not ai_permitted() or not os.getenv("GEMINI_API_KEY"):
@@ -87,6 +101,7 @@ def scheduled_batch(stage: Literal["collect", "rules", "embeddings"], response: 
     finally:
         worker_deadline.reset(window)
         actor.reset(identity)
-    if results.get("provider_error") or results.get("embed:error"):
+    if (any(results.get(key) for key in ("provider_error", "embed:error", "budget", "embed:budget"))
+            or (results.get("failed") and results["failed"] == sum(results.values()))):
         response.status_code = 503
     return {"stage": stage, "attempts": sum(results.values()), "results": dict(results)}

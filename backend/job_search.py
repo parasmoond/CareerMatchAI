@@ -5,7 +5,6 @@ import json
 import math
 import os
 from collections import defaultdict
-from functools import lru_cache
 from urllib.error import HTTPError, URLError
 from urllib.request import Request
 from backend.usage import UsageLimit, gemini_json
@@ -76,7 +75,6 @@ def embed(value: str) -> list[float]:
         raise EmbeddingUnavailable("Could not obtain a valid embedding.") from exc
 
 
-@lru_cache(maxsize=256)
 def query_embedding(query: str) -> list[float]:
     return embed(f"task: search result | query: {query}")
 

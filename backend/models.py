@@ -37,6 +37,10 @@ class User(Base):
     reset_digest: Mapped[str | None] = mapped_column(String(64), unique=True)
     reset_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     session_version: Mapped[int] = mapped_column(server_default="0")
+    signup_notice: Mapped[str | None] = mapped_column(String(32))
+    ai_allowed: Mapped[bool | None] = mapped_column()
+    ai_notice: Mapped[str | None] = mapped_column(String(32))
+    ai_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),

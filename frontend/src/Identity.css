@@ -77,6 +77,21 @@ dialog.account-window {
 .identity-footer {justify-content:space-between;margin-top:20px;padding-top:16px;border-top:1px solid var(--edge)}
 .identity-footer button[type=submit] {background:var(--bubble);color:white;min-height:43px;padding-inline:18px}
 .identity-body [role=alert] {color:var(--danger);font-weight:630}
+.identity-links .open-privacy {grid-column:1/-1}
+.account-window .privacy-body {padding-block:24px;display:grid;gap:20px}
+.privacy-body section+section {padding-top:18px;border-top:1px solid var(--edge)}
+.privacy-body h3 {display:flex;align-items:center;gap:10px;font:700 1.12rem/1.4 var(--sans);margin:0 0 12px}
+.privacy-body h3 small {margin:0;border-radius:20px;padding:3px 10px;background:var(--inner);color:var(--ink)}
+.privacy-body p {color:var(--soft-ink);font:500 .88rem/1.55 var(--sans);margin:0 0 14px}
+.privacy-body a {display:inline;background:none;padding:0;text-decoration:underline;text-underline-offset:3px;min-height:0}
+.privacy-body .identity-field {margin-bottom:14px}
+.privacy-actions {display:flex;gap:10px;flex-wrap:wrap}
+.privacy-actions button {background:var(--inner);color:var(--ink);border:1px solid var(--edge);flex:auto}
+.privacy-actions button.remove-account {color:var(--danger)}
+.privacy-actions button.remove-account[type=submit] {background:#a62437;color:white}
+.privacy-body [role=status]:is(p) {margin:12px 0 0}
+.auth-shell label.signup-notice {display:flex;gap:10px;align-items:flex-start;font-size:.82rem;line-height:1.48;text-align:left}
+.auth-shell label.signup-notice input {flex:none;width:17px;height:17px;margin:2px 0 0;appearance:auto;accent-color:var(--accent)}
 .account-toast {position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:30;cursor:default;
   box-shadow:var(--depth);background:#181818;color:#faf7f4;padding:14px 20px;border:1px solid #c2c2c245}
 .jump-head {padding:16px 18px;border-bottom:1px solid var(--edge)}

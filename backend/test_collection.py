@@ -11,6 +11,7 @@ from backend import import_india, scheduled_jobs
 
 class CollectionTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.object(scheduled_jobs, "record_run"))
         self.enterContext(patch.dict(os.environ, {
             "APP_ENV": "production", "CRON_SECRET": "fixture",
             "APPROVED_JOB_SOURCES": "greenhouse:in:capco,linkedin,naukri,*",

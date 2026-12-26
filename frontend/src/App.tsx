@@ -19,7 +19,7 @@ import { preferencesRequest } from "./preferences"
 import EmployerJobs from "./EmployerJobs"
 import ResultNavigator from "./ResultNavigator"
 import CareerAssistant, { type AssistantHandle } from "./CareerAssistant"
-import { jobLocationHeaders, sessionKey } from "./session"
+import { jobLocationHeaders, noticeVersion, sessionKey } from "./session"
 
 import DeskBanner from "./DeskBanner"
 import MatchGuide from "./MatchGuide"
@@ -281,6 +281,7 @@ if (isSignup) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       email: verificationEmail,
+      signup_notice: form.get("signup_notice"),
       password: form.get("password"),
       code: readText(form, "code"),
     }),
@@ -524,11 +525,15 @@ if (isSignup) {
                   placeholder="000000" pattern="[0-9]{6}" maxLength={6} required />
               </label>
               <PasswordField key="new" />
+              <label className="signup-notice">
+                <input type="checkbox" name="signup_notice" value={noticeVersion} required />
+                <span>I’m 18 or older, live in India and agree to the use of my details to run my account as described in the <a href="/privacy.html" target="_blank" rel="noopener noreferrer">privacy notice</a>. AI is optional.</span>
+              </label>
             </>
           ) : (
             <>
               <EmailField signup={isSignup} />
-              {isSignup && <small>For adults aged 18 and over. <a href="/privacy.html" target="_blank" rel="noopener noreferrer">Privacy and AI</a></small>}
+              {isSignup && <small>For adults in India, aged 18+. We use your email for verification. <a href="/privacy.html" target="_blank" rel="noopener noreferrer">Privacy and AI</a></small>}
               {!isSignup && <PasswordField current />}
             </>
           )}

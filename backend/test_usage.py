@@ -14,7 +14,7 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.pool import StaticPool
 
 from backend import usage
-from backend.models import UsageCounter
+from backend.models import UsageCounter, User
 from backend.prepare_job_rules import request_structured, CoverageReview
 
 
@@ -78,6 +78,11 @@ class UsageTests(unittest.TestCase):
         self.provider.assert_not_called()
 
     def test_api_context_isolated_per_account_and_auth_peer(self):
+        User.__table__.create(self.db)
+        with self.db.begin() as db:
+            for i in (1, 2):
+                db.execute(User.__table__.insert().values(id=i, email=f"test{i}@example.org",
+                           password_hash="fixture", ai_allowed=True, ai_notice=usage.NOTICE_VERSION))
         app = FastAPI(dependencies=[Depends(usage.request_limits)])
 
         @app.get("/ai")

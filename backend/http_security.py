@@ -1,4 +1,7 @@
 """Production HTTP safeguards applied before FastAPI parses uploads or JSON."""
+import logging
+from time import perf_counter
+
 from fastapi import HTTPException
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.responses import JSONResponse
@@ -13,8 +16,13 @@ class ProductionHTTP:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
 
+        started = perf_counter()
+        status = None
+
         async def protected_send(message):
+            nonlocal status
             if message["type"] == "http.response.start":
+                status = message["status"]
                 headers = MutableHeaders(scope=message)
                 headers["Cache-Control"] = "no-store"
                 headers["Referrer-Policy"] = "no-referrer"
@@ -41,7 +49,24 @@ class ProductionHTTP:
                 raise HTTPException(413, detail)
             return message
 
-        await self.app(scope, bounded_receive, protected_send)
+        failed = False
+        try:
+            await self.app(scope, bounded_receive, protected_send)
+        except Exception:
+            # Underlying exceptions can include SQL parameters or request values.
+            failed = True
+            if status is None:
+                await JSONResponse({"detail": "Service temporarily unavailable."}, 500)(
+                    scope, receive, protected_send)
+            else:
+                raise RuntimeError("Request failed after response started") from None
+        finally:
+            elapsed = int(1000 * (perf_counter() - started))
+            if failed or (status or 0) >= 500 or elapsed >= 5000:
+                route = getattr(scope.get("route"), "path", "unmatched")
+                logging.getLogger("uvicorn.error").log(
+                    logging.ERROR if failed or (status or 0) >= 500 else logging.WARNING,
+                    "api route=%s status=%s elapsed_ms=%d", route, status, elapsed)
 
 
 async def private_validation_error(request, exc):

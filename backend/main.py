@@ -14,6 +14,7 @@ from backend.assistant_chat import router as assistant_chat_router
 from backend.resumes import router as resumes_router
 from backend.skill_gap import router as skill_gap_router
 from backend.profile import router as profile_router
+from backend.privacy import router as privacy_router
 from backend.account_settings import router as account_router
 from backend.roadmap_engine import router as roadmap_router
 from backend.auth import router as auth_router
@@ -54,6 +55,7 @@ app.include_router(auth_router)
 app.include_router(scheduled_router)
 
 app.include_router(profile_router)
+app.include_router(privacy_router)
 app.include_router(account_router)
 app.include_router(resumes_router)
 app.include_router(jobs_router)

@@ -10,14 +10,16 @@ from urllib.request import urlopen
 
 import jwt
 from fastapi import HTTPException, Request
-from sqlalchemy import delete, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 
 from backend.config import ai_permitted, limit, production
 from backend.database import engine
-from backend.models import UsageCounter as Counter
+from backend.models import UsageCounter as Counter, User
+
+NOTICE_VERSION = "IN-2026-12-26"
 
 
 class UsageLimit(HTTPException):
@@ -60,13 +62,13 @@ def reserve(entries: list[tuple[str, int, int, int]]) -> int:
             if randbelow(100) == 0:
                 conn.execute(delete(Counter).where(Counter.expires_at <= now))
     except SQLAlchemyError as exc:
-        logging.exception("Usage counter database operation failed")
+        logging.error("Usage counter database operation failed")
         raise UsageLimit(503, "Usage checks are temporarily unavailable.") from exc
     return last_expiry
 
 
 async def request_limits(request: Request):
-    if not enabled() or request.url.path.startswith("/health/"):
+    if request.url.path.startswith("/health/"):
         yield
         return
     identity = "peer:" + anonymous_key(request.client.host if request.client else "unknown")
@@ -81,7 +83,8 @@ async def request_limits(request: Request):
             pass  # Invalid tokens share the peer allowance. Auth still validates the session.
     group = "auth" if auth else "api"
     maximum = limit("AUTH_PER_MINUTE" if auth else "API_PER_MINUTE")
-    await run_in_threadpool(reserve, [(group + ":" + identity, 60, 1, maximum)])
+    if enabled():
+        await run_in_threadpool(reserve, [(group + ":" + identity, 60, 1, maximum)])
     marker = actor.set(identity)
     try:
         yield
@@ -108,6 +111,17 @@ def gemini_json(request, *, timeout: int, output_limit: int = 8192):
         timeout = min(timeout, remaining)
     if not ai_permitted():
         raise UsageLimit(503, "AI processing is disabled pending a data privacy review.")
+    # Recheck for every outgoing call, including follow-ups in a tool loop.
+    # Offline catalogue processing and authenticated cron batches have no actor.
+    user = actor.get()
+    if user is not None:
+        allowed = False
+        if user.startswith("user:"):
+            with engine.connect() as conn:
+                allowed = conn.scalar(select(User.ai_allowed).where(
+                    User.id == int(user[5:]), User.ai_notice == NOTICE_VERSION))
+        if not allowed:
+            raise UsageLimit(403, "To use Gemini, enable AI in Account settings → Privacy and data.")
     if not enabled():
         with urlopen(request, timeout=timeout) as response:
             return json.load(response)
@@ -125,7 +139,6 @@ def gemini_json(request, *, timeout: int, output_limit: int = 8192):
     # Count serialized bytes plus overhead as estimated input tokens.
     estimate = (len(request.data) + 1024) * input_rate + output_limit * output_rate
     entries = [("budget:all", 86400, estimate, limit("AI_DAILY_CENTS") * 10_000_000)]
-    user = actor.get()
     if user is None:
         entries.append(("budget:worker", 86400, estimate, limit("AI_WORKER_DAILY_CENTS") * 10_000_000))
     else:

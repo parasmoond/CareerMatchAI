@@ -21,7 +21,8 @@ from backend.verification_email import send_signup_code
 
 from backend.database import engine
 from backend.config import frontend_origin
-from backend.usage import limit_email
+from backend.usage import limit_email, NOTICE_VERSION
+from typing import Literal
 from backend.models import SignupCode, User
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -33,6 +34,7 @@ class SignupEmail(BaseModel):
 
 
 class RegisterRequest(SignupEmail):
+    signup_notice: Literal[NOTICE_VERSION]
     password: SecretStr
     code: str = Field(pattern=r"^[0-9]{6}$")
 
@@ -135,7 +137,8 @@ def register_account(request: RegisterRequest) -> RegisteredUser:
             ):
                 user = connection.execute(
                     insert(User)
-                    .values(email=email, password_hash=password_hasher.hash(password))
+                    .values(email=email, password_hash=password_hasher.hash(password),
+                            signup_notice=request.signup_notice)
                     .on_conflict_do_nothing(index_elements=[User.email])
                     .returning(User.id, User.email, User.created_at)
                 ).mappings().one_or_none()

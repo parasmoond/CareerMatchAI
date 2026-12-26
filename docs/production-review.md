@@ -19,16 +19,22 @@ No evidence of redistribution and AI processing rights was supplied for any feed
 3. Set `APP_ENV=production` and identical comma-separated exact IDs in `APPROVED_JOB_SOURCES` for the API, worker and every manual importer. Restart all processes. Use isolated local data for development. Never point a development process at production.
 4. On revocation, remove the ID and stop or restart all processes immediately. The policy hides existing listings, including saved listings, and skips processing. It does not purge the database, private plans, previews, backups or previous responses. Review derived data and follow the agreement’s removal requirements.
 
+## Production monitoring
+
+[Production health](https://github.com/parasmoond/CareerMatchAI/actions/workflows/monitor.yml) runs hourly at minute 17 UTC and on demand. This uses GitHub Actions runner minutes. Check the owner’s Actions notification settings and verify delivery to the on-call person. If no run appears for two hours, check Actions availability, workflow state and billing. This check cannot detect its own outage.
+
+1. After three failed probes, inspect the failing check. Confirm the home page and static bundle, /api/health/ready, the live job catalogue and /api/health/workers. Compare the current production commit with the last good deployment. Review Vercel function errors and slow requests by route template. Keep credentials, request bodies and personal data out of tickets.
+2. Daily UTC jobs run in the 23:00 hour for collection, 01:00 for rules, 03:00 for embeddings and 05:00 for cleanup. Worker health reports the latest authenticated outcome. Failed or stale (over 30 hours) runs alert. Missing history is unknown and alerts after initial rollout. Review provider outages, approvals, quota and cron authentication before retrying. A successful batch can have zero work or individual skipped records.
+3. Check database availability and pool pressure on Neon. For rollback, redeploy a known good build that honors opt-out. Disable personal AI processing before rolling back to any version without the consent guard. Run the monitor again after recovery.
+
 ## User privacy
 
-[User-facing data overview](../frontend/public/privacy.html) is linked from registration, résumé import and the footer. Before launch, publish the operator identity and privacy contact, final retention periods, region-specific terms, processors and transfer information. Implement and rehearse verified access, export and deletion requests, including backups and provider records. The current UI does not delete a whole account.
+[Privacy notice](../frontend/public/privacy.html) targets adults in India. Version IN-2026-12-26 covers new registrations. Optional Gemini permission starts unset for every account. Record changes in users.ai_allowed, ai_notice and ai_changed_at. Keep backend and frontend notice versions in sync. The registration check is self-declared. It does not verify age or location.
 
-| Data | Current handling | Remaining controls |
-|---|---|---|
-| Accounts and recovery | PostgreSQL stores password hashes and verification/reset digests. Codes expire after 10 minutes and reset links after 15 minutes. The email service receives the destination and message. | Expiration does not erase stale rows. Schedule cleanup and confirm email log retention. |
-| Résumés and chat | The server parses PDF text before extraction. Gemini can receive that text, recent turns, role preferences, job details and evidence. Matching also stores an embedding. | Use synthetic data until the provider review passes. Restrict access to prompts, files and logs. |
-| Profile and activity | PostgreSQL retains account photos, saved jobs, feedback, preferences, recent search result IDs and learning progress. Unsaved roadmap previews expire after 24 hours and are cleaned up on later preview creation. | Set retention and cleanup for inactive data and search interest. |
-| Browser | Session storage holds the bearer token. Local storage holds theme and layout. Job requests can include a time-zone hint. | Treat script injection as a session risk. Review session revocation and device sign-out before launch. |
+- Account settings → Privacy and data supports AI withdrawal, authenticated JSON download and permanent removal with password confirmation. The account deletion transaction uses foreign-key cascades. Never request passwords or codes for support. Verify ownership independently and provide a secure channel for large exports.
+- Expired signup codes, reset digests, unsaved roadmap previews, old search interest and expired counters are targeted daily. Check cleanup health. Browser downloads, mail, logs, third parties and backups are outside that deletion transaction.
+- Privacy requests and complaints go to artificialworld012@gmail.com. Assign a responsible reviewer, confirm the operator’s legal identity and contact disclosures, review Indian requirements and document response deadlines, processor agreements, international transfers and actual retention windows. Verify provider deletion and backup restore procedures, including reapplying erasures before restored records go live.
+- For suspected data exposure, restrict access, preserve minimal evidence, rotate affected credentials, identify affected users and providers, and obtain immediate incident and legal review for notification duties. Record decisions and verify containment before reopening.
 
 **Gemini is off by default in production.** Google restricts personal data in unpaid services and limits the audience and regions for API clients. Verify an active billing account on the actual API project, processing terms, permitted purpose, eligible countries and age controls. An 18+ notice alone does not verify age. Check whether a public internship service is likely to attract minors. [Gemini API terms](https://ai.google.dev/gemini-api/terms)
 
